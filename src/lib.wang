@@ -227,3 +227,60 @@ pub fn ExecInsert(s: Session, e: Entity, values: Map<string, string>) -> string 
 pub fn ExecSelect(s: Session, e: Entity, where: string) -> string { return Raw(s, SelectSql(e, where)); }
 pub fn ExecUpdate(s: Session, e: Entity, id: string, values: Map<string, string>) -> string { return Raw(s, UpdateSql(e, id, values)); }
 pub fn ExecDelete(s: Session, e: Entity, id: string) -> string { return Raw(s, DeleteSql(e, id)); }
+
+// ---- Additional DDL/query helpers and session migration execution ----
+
+pub fn AddColumnSql(table: string, col: Column) -> string {
+    return "ALTER TABLE " + table + " ADD COLUMN " + ColumnSql(col) + ";";
+}
+
+pub fn DropColumnSql(table: string, name: string) -> string {
+    return "ALTER TABLE " + table + " DROP COLUMN " + name + ";";
+}
+
+pub fn DropTableSql(e: Entity) -> string {
+    return "DROP TABLE IF EXISTS " + e.Table + ";";
+}
+
+pub fn CreateIndexSql(e: Entity, index_name: string, columns: List<string>, unique: bool) -> string {
+    var cols: string = "";
+    var i: int64 = 0;
+    while (i < columns.Len()) {
+        if (i > 0) { cols += ", "; }
+        cols += columns.Get(i as int32);
+        i += 1;
+    }
+    var kind: string = "INDEX";
+    if (unique) { kind = "UNIQUE INDEX"; }
+    return "CREATE " + kind + " IF NOT EXISTS " + index_name + " ON " + e.Table + " (" + cols + ");";
+}
+
+pub fn CountSql(e: Entity, where: string) -> string {
+    var out: string = "SELECT COUNT(*) FROM " + e.Table;
+    if (where != "") { out += " WHERE " + where; }
+    out += ";";
+    return out;
+}
+
+pub fn SelectPageSql(e: Entity, where: string, order_by: string, limit: int64, offset: int64) -> string {
+    var out: string = SelectSql(e, where);
+    out = out.Substr(0, out.Len() - 1);
+    if (order_by != "") { out += " ORDER BY " + order_by; }
+    if (limit > 0) {
+        out += " LIMIT " + "{limit}";
+        if (offset > 0) { out += " OFFSET " + "{offset}"; }
+    }
+    out += ";";
+    return out;
+}
+
+pub fn ExecMigration(s: Session, m: Migration) -> List<string> {
+    let executed: List<string> = List.New();
+    var i: int64 = 0;
+    while (i < m.Sql.Len()) {
+        let sql: string = m.Sql.Get(i as int32);
+        executed.Push(Raw(s, sql));
+        i += 1;
+    }
+    return executed;
+}

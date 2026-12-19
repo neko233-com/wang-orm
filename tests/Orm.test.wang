@@ -94,3 +94,30 @@ fn session_logs_crud_and_raw_sql() {
     Assert(s.Log.Get(1).StartsWith("INSERT INTO users"));
     AssertEq(s.Log.Get(2), "BEGIN;");
 }
+
+@Test
+fn ddl_helpers_and_session_migration() {
+    var e = orm.NewEntity("users");
+    e = orm.AddColumn(e, "id", "BIGINT", true, false, "");
+    e = orm.AddColumn(e, "email", "TEXT", false, false, "");
+    let cols: List<string> = List.New();
+    cols.Push("email");
+    AssertEq(orm.DropColumnSql("users", "legacy"), "ALTER TABLE users DROP COLUMN legacy;");
+    AssertEq(orm.DropTableSql(e), "DROP TABLE IF EXISTS users;");
+    AssertEq(orm.CreateIndexSql(e, "idx_email", cols, true), "CREATE UNIQUE INDEX IF NOT EXISTS idx_email ON users (email);");
+    AssertEq(orm.CountSql(e, "email = 'a'"), "SELECT COUNT(*) FROM users WHERE email = 'a';");
+    AssertEq(orm.SelectPageSql(e, "", "id DESC", 10, 20), "SELECT id, email FROM users ORDER BY id DESC LIMIT 10 OFFSET 20;");
+    AssertEq(orm.SelectPageSql(e, "id > 1", "", 0, 0), "SELECT id, email FROM users WHERE id > 1;");
+    let s = orm.OpenSession("POSTGRES");
+    var want = orm.NewEntity("users");
+    want = orm.AddColumn(want, "id", "BIGINT", true, false, "");
+    want = orm.AddColumn(want, "name", "TEXT", false, true, "''");
+    let existing: List<orm.Entity> = List.New();
+    let desired: List<orm.Entity> = List.New();
+    desired.Push(want);
+    let m = orm.PlanAddOnly(existing, desired);
+    let ran = orm.ExecMigration(s, m);
+    AssertEq(ran.Len(), 1);
+    AssertEq(s.Log.Len(), 1);
+    Assert(ran.Get(0).Contains("CREATE TABLE IF NOT EXISTS users"));
+}
