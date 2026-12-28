@@ -121,3 +121,54 @@ fn ddl_helpers_and_session_migration() {
     AssertEq(s.Log.Len(), 1);
     Assert(ran.Get(0).Contains("CREATE TABLE IF NOT EXISTS users"));
 }
+
+@Test
+fn BoundStatementsPreserveValueBytesAndParameterOrder() {
+    var entity = UserEntity();
+    var values: Map<string, string> = Map.New();
+    values.Set("hp", "00042");
+    values.Set("name", r#"O'Brien\'; DROP TABLE users;--茶"#);
+    var insert = orm.BuildBoundInsert("postgresql", entity, values);
+    Assert(insert.Ok);
+    AssertEq(insert.Sql, "INSERT INTO \"users\" (\"name\", \"hp\") VALUES ($1, $2);");
+    AssertEq(insert.Parameters.Get(0), values.Get("name"));
+    AssertEq(insert.Parameters.Get(1), "00042");
+    var update = orm.BuildBoundUpdate("mysql", entity, "0007", values);
+    Assert(update.Ok);
+    AssertEq(update.Sql, "UPDATE `users` SET `name` = ?, `hp` = ? WHERE `id` = ?;");
+    AssertEq(update.Parameters.Get(2), "0007");
+    var find = orm.BuildBoundFindByPk("sqlite", entity, "x' OR 1=1");
+    Assert(find.Ok);
+    AssertEq(find.Sql, "SELECT \"id\", \"name\", \"hp\" FROM \"users\" WHERE \"id\" = ?;");
+    AssertEq(find.Parameters.Get(0), "x' OR 1=1");
+    var remove = orm.BuildBoundDelete("postgresql", entity, "α");
+    AssertEq(remove.Sql, "DELETE FROM \"users\" WHERE \"id\" = $1;");
+    AssertEq(remove.Parameters.Get(0), "α");
+}
+
+@Test
+fn BoundMetadataAndUnsafeInputRejected() {
+    var entity = UserEntity();
+    var values: Map<string, string> = Map.New();
+    Assert(!orm.BuildBoundInsert("sqlite", entity, values).Ok);
+    values.Set("unknown", "x");
+    Assert(!orm.BuildBoundInsert("sqlite", entity, values).Ok);
+    var keyValues: Map<string, string> = Map.New();
+    keyValues.Set("id", "1");
+    Assert(!orm.BuildBoundUpdate("mysql", entity, "2", keyValues).Ok);
+    Assert(!orm.BuildBoundDelete("unrecognized", entity, "1").Ok);
+    var malicious = orm.NewEntity("users;DROP TABLE users");
+    malicious = orm.AddColumn(malicious, "id", "INT", true, true, "");
+    Assert(!orm.BuildBoundDelete("sqlite", malicious, "1").Ok);
+    var duplicate = orm.NewEntity("users");
+    duplicate = orm.AddColumn(duplicate, "id", "INT", true, true, "");
+    duplicate = orm.AddColumn(duplicate, "ID", "INT", false, true, "");
+    Assert(!orm.BuildBoundDelete("mysql", duplicate, "1").Ok);
+    var absent = orm.NewEntity("users");
+    absent = orm.AddColumn(absent, "id", "INT", false, true, "");
+    Assert(!orm.BuildBoundDelete("sqlite", absent, "1").Ok);
+    var composite = orm.NewEntity("users");
+    composite = orm.AddColumn(composite, "id", "INT", true, true, "");
+    composite = orm.AddColumn(composite, "tenant", "INT", true, true, "");
+    Assert(!orm.BuildBoundFindByPk("postgresql", composite, "1").Ok);
+}

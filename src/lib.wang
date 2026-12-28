@@ -284,3 +284,165 @@ pub fn ExecMigration(s: Session, m: Migration) -> List<string> {
     }
     return executed;
 }
+
+// Parameterized SQL descriptors. Values are never interpolated into SQL.
+// Execution and type conversion belong to the actual bound-parameter driver.
+pub class BoundStatement {
+    Ok: bool;
+    Sql: string;
+    Parameters: List<string>;
+    Error: string;
+}
+
+fn BoundFailure(error: string) -> BoundStatement {
+    return new BoundStatement { Ok: false, Sql: "", Parameters: List.New(), Error: error };
+}
+
+fn BoundSuccess(sql: string, parameters: List<string>) -> BoundStatement {
+    return new BoundStatement { Ok: true, Sql: sql, Parameters: parameters, Error: "" };
+}
+
+fn ValidDialect(dialect: string) -> bool {
+    return dialect == "mysql" || dialect == "postgresql" || dialect == "sqlite";
+}
+
+fn ValidIdentifier(identifier: string) -> bool {
+    if (identifier == "" || identifier.AsBytes().Len() > 63) { return false; }
+    var index: int32 = 0;
+    while (index < identifier.Len()) {
+        var character = identifier.Substr(index, 1);
+        if (character != "_" && !(character >= "a" && character <= "z") && !(character >= "A" && character <= "Z") && !(index > 0 && character >= "0" && character <= "9")) { return false; }
+        index += 1;
+    }
+    return true;
+}
+
+fn QuotedIdentifier(dialect: string, identifier: string) -> string {
+    if (dialect == "mysql") { return "`" + identifier + "`"; }
+    return "\"" + identifier + "\"";
+}
+
+fn Placeholder(dialect: string, position: int64) -> string {
+    if (dialect == "postgresql") { return "$" + ToString(position); }
+    return "?";
+}
+
+fn ValidateBoundMetadata(dialect: string, entity: Entity) -> string {
+    if (!ValidDialect(dialect)) { return "unsupported SQL dialect"; }
+    if (!ValidIdentifier(entity.Table)) { return "invalid table identifier"; }
+    if (entity.Columns.Len() == 0 || entity.Columns.Len() > 256) { return "invalid column count"; }
+    var known: Map<string, bool> = Map.New();
+    var index: int32 = 0;
+    while (index < entity.Columns.Len()) {
+        var column = entity.Columns.Get(index);
+        if (!ValidIdentifier(column.Name)) { return "invalid column identifier"; }
+        var normalized = column.Name.ToLower();
+        if (known.Has(normalized)) { return "duplicate column identifier"; }
+        known.Set(normalized, true);
+        index += 1;
+    }
+    return "";
+}
+
+fn ValidateBoundValues(entity: Entity, values: Map<string, string>) -> string {
+    if (values.Len() == 0 || values.Len() > entity.Columns.Len()) { return "invalid parameter count"; }
+    var keys = values.Keys();
+    var index: int32 = 0;
+    var total: int64 = 0;
+    while (index < keys.Len()) {
+        var name = keys.Get(index);
+        if (!HasColumn(entity, name)) { return "unknown column"; }
+        var size: int64 = values.Get(name).AsBytes().Len();
+        if (size > 1048576) { return "parameter too large"; }
+        total += size;
+        if (total > 4194304) { return "parameter budget exceeded"; }
+        index += 1;
+    }
+    return "";
+}
+
+fn SinglePrimaryKey(entity: Entity) -> string {
+    var key = "";
+    var index: int32 = 0;
+    while (index < entity.Columns.Len()) {
+        var column = entity.Columns.Get(index);
+        if (column.PrimaryKey) {
+            if (key != "") { return ""; }
+            key = column.Name;
+        }
+        index += 1;
+    }
+    return key;
+}
+
+pub fn BuildBoundInsert(dialect: string, entity: Entity, values: Map<string, string>) -> BoundStatement {
+    var error = ValidateBoundMetadata(dialect, entity);
+    if (error != "") { return BoundFailure(error); }
+    error = ValidateBoundValues(entity, values);
+    if (error != "") { return BoundFailure(error); }
+    var names = "";
+    var placeholders = "";
+    var parameters: List<string> = List.New();
+    var index: int32 = 0;
+    while (index < entity.Columns.Len()) {
+        var name = entity.Columns.Get(index).Name;
+        if (values.Has(name)) {
+            if (parameters.Len() > 0) { names += ", "; placeholders += ", "; }
+            parameters.Push(values.Get(name));
+            names += QuotedIdentifier(dialect, name);
+            placeholders += Placeholder(dialect, parameters.Len());
+        }
+        index += 1;
+    }
+    return BoundSuccess("INSERT INTO " + QuotedIdentifier(dialect, entity.Table) + " (" + names + ") VALUES (" + placeholders + ");", parameters);
+}
+
+pub fn BuildBoundUpdate(dialect: string, entity: Entity, id: string, values: Map<string, string>) -> BoundStatement {
+    var error = ValidateBoundMetadata(dialect, entity);
+    if (error != "") { return BoundFailure(error); }
+    error = ValidateBoundValues(entity, values);
+    if (error != "") { return BoundFailure(error); }
+    var key = SinglePrimaryKey(entity);
+    if (key == "" || values.Has(key) || id.AsBytes().Len() > 1048576) { return BoundFailure("invalid single primary key or primary key update"); }
+    var assignments = "";
+    var parameters: List<string> = List.New();
+    var index: int32 = 0;
+    while (index < entity.Columns.Len()) {
+        var name = entity.Columns.Get(index).Name;
+        if (values.Has(name)) {
+            if (parameters.Len() > 0) { assignments += ", "; }
+            parameters.Push(values.Get(name));
+            assignments += QuotedIdentifier(dialect, name) + " = " + Placeholder(dialect, parameters.Len());
+        }
+        index += 1;
+    }
+    parameters.Push(id);
+    return BoundSuccess("UPDATE " + QuotedIdentifier(dialect, entity.Table) + " SET " + assignments + " WHERE " + QuotedIdentifier(dialect, key) + " = " + Placeholder(dialect, parameters.Len()) + ";", parameters);
+}
+
+pub fn BuildBoundFindByPk(dialect: string, entity: Entity, id: string) -> BoundStatement {
+    var error = ValidateBoundMetadata(dialect, entity);
+    if (error != "") { return BoundFailure(error); }
+    var key = SinglePrimaryKey(entity);
+    if (key == "" || id.AsBytes().Len() > 1048576) { return BoundFailure("invalid single primary key"); }
+    var names = "";
+    var index: int32 = 0;
+    while (index < entity.Columns.Len()) {
+        if (index > 0) { names += ", "; }
+        names += QuotedIdentifier(dialect, entity.Columns.Get(index).Name);
+        index += 1;
+    }
+    var parameters: List<string> = List.New();
+    parameters.Push(id);
+    return BoundSuccess("SELECT " + names + " FROM " + QuotedIdentifier(dialect, entity.Table) + " WHERE " + QuotedIdentifier(dialect, key) + " = " + Placeholder(dialect, 1) + ";", parameters);
+}
+
+pub fn BuildBoundDelete(dialect: string, entity: Entity, id: string) -> BoundStatement {
+    var error = ValidateBoundMetadata(dialect, entity);
+    if (error != "") { return BoundFailure(error); }
+    var key = SinglePrimaryKey(entity);
+    if (key == "" || id.AsBytes().Len() > 1048576) { return BoundFailure("invalid single primary key"); }
+    var parameters: List<string> = List.New();
+    parameters.Push(id);
+    return BoundSuccess("DELETE FROM " + QuotedIdentifier(dialect, entity.Table) + " WHERE " + QuotedIdentifier(dialect, key) + " = " + Placeholder(dialect, 1) + ";", parameters);
+}
