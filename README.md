@@ -93,3 +93,5 @@ no connection and does not execute SQL. Run
 existing reviewed driver checkouts; no fetch, dependency change or user DB.
 No executing ORM adapter, transaction, real DB, SQLite wire, platform or
 performance acceptance in this stage.
+
+Optional same-repo `postgresql` and `mysql` children now contain a bounded executing typed CRUD path with exact reviewed driver mapping and synthetic protocol tests. Root remains driver-free. Real database acceptance is explicitly pending; see scoped child README/skills for boundaries and exact app lock workflow.

@@ -1,0 +1,51 @@
+// The executing API accepts typed CRUD inputs only. The mutable root plan is
+// allocated locally and never accepted from callers as arbitrary executable SQL.
+import orm;
+import pg;
+
+fn oidFor(kind:string) -> int32 {
+    if (kind=="int16") { return 21; } if (kind=="int32") { return 23; } if (kind=="int64") { return 20; }
+    if (kind=="bool") { return 16; } if (kind=="text") { return 25; } if (kind=="bytes") { return 17; }
+    if (kind=="decimal") { return 1700; } return 0;
+}
+fn pgParameter(parameter:orm.TypedParameter) -> pg.BinaryParameter {
+    if (parameter.IsNull) { return pg.BinaryNullParameter(oidFor(parameter.Kind)); }
+    if (parameter.Kind=="int16") { return pg.Int16Parameter(parameter.Integer); }
+    if (parameter.Kind=="int32") { return pg.Int32Parameter(parameter.Integer); }
+    if (parameter.Kind=="int64") { return pg.Int64Parameter(parameter.Integer); }
+    if (parameter.Kind=="bool") { return pg.BoolParameter(parameter.Boolean); }
+    if (parameter.Kind=="text") { return pg.BinaryTextParameter(parameter.Text); }
+    if (parameter.Kind=="bytes") { return pg.BytesParameter(parameter.Data); }
+    if (parameter.Kind=="decimal") { return pg.NumericParameter(parameter.Text); }
+    return pg.BinaryNullParameter(0);
+}
+fn fail(error:string,unknown:bool) -> pg.BinaryTable {
+    return new pg.BinaryTable { Ok:false, Error:error, SqlState:"", UnknownOutcome:unknown, Ready:false, CommandTag:"", Columns:List.New(), Rows:List.New() };
+}
+fn executePlan(session:pg.Session,plan:orm.TypedStatement,columns:int32,maxReplyBytes:int32) -> pg.BinaryTable {
+    if (!plan.Ok || plan.Dialect!="postgresql") { return fail("orm_plan_invalid",false); }
+    if (columns<1 || columns>128 || maxReplyBytes<128 || maxReplyBytes>2097152) { return fail("orm_result_limits",false); }
+    const parameters:List<pg.BinaryParameter> = List.New();
+    for i in 0..plan.Parameters.Len() {
+        const parameter=pgParameter(plan.Parameters.Get(i));
+        if (!parameter.Valid) { return fail("orm_parameter_invalid",false); }
+        parameters.Push(parameter);
+    }
+    // Driver keeps its exact server error/Ready/UnknownOutcome contract. No retry.
+    const result=pg.ExecuteBinary(session,plan.Sql,parameters,columns,1,maxReplyBytes);
+    if (!result.Ok) { return result; }
+    if (plan.Operation=="find") {
+        if (result.Columns.Len()!=columns || !result.CommandTag.StartsWith("SELECT ")) { pg.CloseSession(session); return fail("orm_unexpected_result",true); }
+    } else {
+        if (result.Columns.Len()!=0 || result.Rows.Len()!=0 || !result.CommandTag.StartsWith(plan.Operation.ToUpper()+" ")) { pg.CloseSession(session); return fail("orm_unexpected_result",true); }
+    }
+    return result;
+}
+// @api Execute typed INSERT through one owned bounded session, no automatic replay. | 通过单所有者有界会话执行强类型插入，不自动重放。
+pub fn Insert(session:pg.Session,entity:orm.Entity,schema:Map<string,orm.BindingType>,values:Map<string,orm.TypedValue>,maxReplyBytes:int32) -> pg.BinaryTable { return executePlan(session,orm.BuildTypedInsert("postgresql",entity,schema,values),1,maxReplyBytes); }
+// @api Execute typed UPDATE by primary key. | 按主键执行强类型更新。
+pub fn Update(session:pg.Session,entity:orm.Entity,schema:Map<string,orm.BindingType>,key:orm.TypedValue,values:Map<string,orm.TypedValue>,maxReplyBytes:int32) -> pg.BinaryTable { return executePlan(session,orm.BuildTypedUpdate("postgresql",entity,schema,key,values),1,maxReplyBytes); }
+// @api Execute typed DELETE by primary key. | 按主键执行强类型删除。
+pub fn Delete(session:pg.Session,entity:orm.Entity,schema:Map<string,orm.BindingType>,key:orm.TypedValue,maxReplyBytes:int32) -> pg.BinaryTable { return executePlan(session,orm.BuildTypedDelete("postgresql",entity,schema,key),1,maxReplyBytes); }
+// @api Read at most one typed row by primary key. | 按主键读取至多一行强类型结果。
+pub fn FindByPk(session:pg.Session,entity:orm.Entity,schema:Map<string,orm.BindingType>,key:orm.TypedValue,maxReplyBytes:int32) -> pg.BinaryTable { return executePlan(session,orm.BuildTypedFindByPk("postgresql",entity,schema,key),entity.Columns.Len() as int32,maxReplyBytes); }

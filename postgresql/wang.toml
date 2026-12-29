@@ -1,0 +1,9 @@
+[package]
+name = "wang-orm-postgresql"
+version = "0.1.0"
+entry = "src/Lib.wang"
+description = "Opt-in typed ORM PostgreSQL binary prepared CRUD adapter"
+
+[dependencies]
+orm = { git = "https://github.com/neko233-com/wang-orm", branch = "main" }
+pg = { git = "https://github.com/neko233-com/wang-pg", branch = "main" }

@@ -1,0 +1,81 @@
+import orm;
+import pg;
+import "../src/Lib.wang" as adapter;
+
+class FixtureTransport implements pg.SessionTransport {
+    Input:bytes; Offset:int32; Queries:int32; Sent:string; Closed:bool;
+    fn ReadExact(count:int32,deadline:int64) -> pg.TransportRead {
+        if (count>self.Input.Len()-self.Offset) { return new pg.TransportRead { Ok:false, Data:Bytes.New(0) }; }
+        const data=self.Input.Slice(self.Offset,self.Offset+count); self.Offset+=count;
+        return new pg.TransportRead { Ok:true, Data:data };
+    }
+    fn WriteAll(data:bytes,deadline:int64) -> bool {
+        const hex=Crypto.HexEncode(data);
+        if (hex.StartsWith("50")) { self.Queries+=1; self.Sent=hex; }
+        return !self.Closed;
+    }
+    fn Close() { self.Closed=true; }
+}
+fn Hex(value:int32,width:int32) -> string {
+    const b=Bytes.New(width); var n=value;
+    for i in 0..width { b[width-i-1]=n%256; n=n/256; }
+    return Crypto.HexEncode(b);
+}
+fn Frame(kind:string,body:string) -> string { return kind+Hex(body.Len()/2+4,4)+body; }
+fn Entity() -> orm.Entity { const e=orm.NewEntity("matches"); e.AppendColumn("id","BIGINT",true,true,""); return e; }
+fn Schema() -> Map<string,orm.BindingType> { const s:Map<string,orm.BindingType> = Map.New(); s.Set("id",orm.TypeInt64()); return s; }
+
+@Test
+fn TypedPgAdapterAdmissionActualDispatchAndUnknown() {
+    const e=Entity(); const schema=Schema(); const values:Map<string,orm.TypedValue> = Map.New(); values.Set("id",orm.Int64Value(7));
+    for mode in [0,1,2,3,4] {
+        var response="310000000432000000046e00000004"+pg.CommandComplete("INSERT 0 1")+pg.ReadyForQuery();
+        if (mode==2) { response="3100000004"; }
+        if (mode==3) { response="310000000432000000046e00000004"+pg.CommandComplete("UPDATE 1")+pg.ReadyForQuery(); }
+        if (mode==4) { response=Frame("45","4332333530350000")+pg.ReadyForQuery(); }
+        const pipe=new FixtureTransport { Input:Crypto.HexDecodeBytes(response), Offset:0, Queries:0, Sent:"", Closed:false };
+        const session=new pg.Session { Transport:pipe, Started:true, Connected:true, Error:"", ReadyState:"I", ClientEncoding:"UTF8", TimeoutMs:1000, DeadlineUs:0 };
+        if (mode==0) {
+            const rejected=adapter.Delete(session,e,schema,orm.TextValue("7"),4096);
+            Assert(!rejected.Ok && !rejected.UnknownOutcome && session.Connected); AssertEq(pipe.Queries,0);
+            continue;
+        }
+        const result=adapter.Insert(session,e,schema,values,4096);
+        AssertEq(pipe.Queries,1);
+        const params:List<pg.BinaryParameter> = List.New(); params.Push(pg.Int64Parameter(7));
+        const expected=pg.ExtendedBinaryQuery("INSERT INTO \"matches\" (\"id\") VALUES ($1);",params);
+        AssertEq(pipe.Sent,expected.Parse+expected.Bind+expected.Describe+expected.Execute+expected.Sync);
+        if (mode==1) { Assert(result.Ok && result.Ready && !result.UnknownOutcome); AssertEq(result.CommandTag,"INSERT 0 1"); }
+        if (mode==2 || mode==3) { Assert(!result.Ok && result.UnknownOutcome && !session.Connected && pipe.Closed); Assert(!adapter.Insert(session,e,schema,values,4096).Ok); AssertEq(pipe.Queries,1); }
+        if (mode==4) { Assert(!result.Ok && !result.UnknownOutcome && result.Ready); AssertEq(result.SqlState,"23505"); }
+    }
+}
+
+@Test
+fn TypedPgAdapterSelectOneAndDelete() {
+    const e=Entity(); const schema=Schema();
+    const metadata="0001"+Crypto.HexEncode("id")+"00"+"000000000000"+"000000140008ffffffff0001";
+    const row="0001000000080000000000000007";
+    const response="31000000043200000004"+Frame("54",metadata)+Frame("44",row)+pg.CommandComplete("SELECT 1")+pg.ReadyForQuery()+"310000000432000000046e00000004"+pg.CommandComplete("DELETE 1")+pg.ReadyForQuery();
+    const pipe=new FixtureTransport { Input:Crypto.HexDecodeBytes(response), Offset:0, Queries:0, Sent:"", Closed:false };
+    const session=new pg.Session { Transport:pipe, Started:true, Connected:true, Error:"", ReadyState:"I", ClientEncoding:"UTF8", TimeoutMs:1000, DeadlineUs:0 };
+    const found=adapter.FindByPk(session,e,schema,orm.Int64Value(7),4096);
+    Assert(found.Ok); AssertEq(found.Rows.Len(),1); AssertEq(found.Rows.Get(0).Get(0).Integer,7);
+    AssertEq(pipe.Queries,1);
+    const deleted=adapter.Delete(session,e,schema,orm.Int64Value(7),4096);
+    Assert(deleted.Ok); AssertEq(deleted.CommandTag,"DELETE 1"); AssertEq(pipe.Queries,2);
+}
+
+@Test
+fn TypedPgAdapterUpdateBindsKeyLast() {
+    const e=Entity(); e.AppendColumn("score","INT",false,false,""); const schema=Schema(); schema.Set("score",orm.TypeInt32());
+    const values:Map<string,orm.TypedValue> = Map.New(); values.Set("score",orm.Int32Value(-9));
+    const response="310000000432000000046e00000004"+pg.CommandComplete("UPDATE 1")+pg.ReadyForQuery();
+    const pipe=new FixtureTransport { Input:Crypto.HexDecodeBytes(response), Offset:0, Queries:0, Sent:"", Closed:false };
+    const session=new pg.Session { Transport:pipe, Started:true, Connected:true, Error:"", ReadyState:"I", ClientEncoding:"UTF8", TimeoutMs:1000, DeadlineUs:0 };
+    Assert(adapter.Update(session,e,schema,orm.Int64Value(7),values,4096).Ok);
+    const parameters:List<pg.BinaryParameter> = List.New(); parameters.Push(pg.Int32Parameter(-9)); parameters.Push(pg.Int64Parameter(7));
+    const frames=pg.ExtendedBinaryQuery("UPDATE \"matches\" SET \"score\" = $1 WHERE \"id\" = $2;",parameters);
+    AssertEq(pipe.Sent,frames.Parse+frames.Bind+frames.Describe+frames.Execute+frames.Sync);
+    AssertEq(pipe.Queries,1);
+}

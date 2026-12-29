@@ -1,0 +1,43 @@
+// Opt-in typed CRUD using a caller-owned bounded authenticated session. The
+// executable SQL plan is generated internally, not accepted from callers.
+import orm;
+import mysql;
+
+fn mysqlParameter(parameter:orm.TypedParameter) -> mysql.PreparedParameter {
+    if (parameter.IsNull) { return mysql.NullParameter(); }
+    if (parameter.Kind=="int16" || parameter.Kind=="int32" || parameter.Kind=="int64") { return mysql.Int64Parameter(parameter.Integer); }
+    if (parameter.Kind=="bool") { return mysql.BoolParameter(parameter.Boolean); }
+    if (parameter.Kind=="text") { return mysql.TextParameter(parameter.Text); }
+    if (parameter.Kind=="bytes") { return mysql.BytesParameter(parameter.Data); }
+    if (parameter.Kind=="decimal") { return mysql.DecimalParameter(parameter.Text,parameter.Precision,parameter.Scale); }
+    return new mysql.PreparedParameter { Kind:"invalid", Text:"", Integer:0, Boolean:false, Data:Bytes.New(0), Precision:0, Scale:0 };
+}
+fn lower(plan:orm.TypedStatement) -> List<mysql.PreparedParameter> {
+    const parameters:List<mysql.PreparedParameter> = List.New();
+    for i in 0..plan.Parameters.Len() { parameters.Push(mysqlParameter(plan.Parameters.Get(i))); }
+    return parameters;
+}
+fn failDml(error:string) -> mysql.BoundedDmlResult { return new mysql.BoundedDmlResult { Ok:false, UnknownOutcome:false, Affected:0, ServerErrorCode:0, Error:error }; }
+fn failQuery(error:string,unknown:bool) -> mysql.TypedQueryResult { return new mysql.TypedQueryResult { Ok:false, UnknownOutcome:unknown, ServerErrorCode:0, Error:error, Columns:List.New(), Rows:List.New() }; }
+fn executePlan(session:mysql.BoundedSession,plan:orm.TypedStatement) -> mysql.BoundedDmlResult {
+    if (!plan.Ok || plan.Dialect!="mysql") { return failDml("orm_plan_invalid"); }
+    const parameters=lower(plan);
+    // ExecPrepared validates exact encoded params and bounded owner state
+    // before preparing; its result and unknown-outcome policy remain intact.
+    return session.ExecPrepared(plan.Sql,parameters);
+}
+// @api Execute typed INSERT using the bounded session without retry. | 使用有界会话执行强类型插入，不自动重试。
+pub fn Insert(session:mysql.BoundedSession,entity:orm.Entity,schema:Map<string,orm.BindingType>,values:Map<string,orm.TypedValue>) -> mysql.BoundedDmlResult { return executePlan(session,orm.BuildTypedInsert("mysql",entity,schema,values)); }
+// @api Execute typed UPDATE by primary key. | 按主键执行强类型更新。
+pub fn Update(session:mysql.BoundedSession,entity:orm.Entity,schema:Map<string,orm.BindingType>,key:orm.TypedValue,values:Map<string,orm.TypedValue>) -> mysql.BoundedDmlResult { return executePlan(session,orm.BuildTypedUpdate("mysql",entity,schema,key,values)); }
+// @api Execute typed DELETE by primary key. | 按主键执行强类型删除。
+pub fn Delete(session:mysql.BoundedSession,entity:orm.Entity,schema:Map<string,orm.BindingType>,key:orm.TypedValue) -> mysql.BoundedDmlResult { return executePlan(session,orm.BuildTypedDelete("mysql",entity,schema,key)); }
+// @api Read at most one typed row by primary key. | 按主键读取至多一行强类型结果。
+pub fn FindByPk(session:mysql.BoundedSession,entity:orm.Entity,schema:Map<string,orm.BindingType>,key:orm.TypedValue) -> mysql.TypedQueryResult {
+    const plan=orm.BuildTypedFindByPk("mysql",entity,schema,key);
+    if (!plan.Ok) { return failQuery("orm_plan_invalid",false); }
+    if (entity.Columns.Len()<1 || entity.Columns.Len()>128) { return failQuery("orm_result_limits",false); }
+    const result=session.QueryPreparedTyped(plan.Sql,lower(plan),entity.Columns.Len() as int32,1);
+    if (result.Ok && result.Columns.Len()!=entity.Columns.Len()) { session.Close(); return failQuery("orm_unexpected_result",true); }
+    return result;
+}
