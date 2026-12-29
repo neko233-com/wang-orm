@@ -1,0 +1,49 @@
+{
+  "format": "wang-api-metadata/1",
+  "entries": [
+    {
+      "id": "wang-orm-postgresql::function:Insert",
+      "en": {
+        "summary": "Execute bounded typed INSERT.",
+        "details": "Owned caller-provided PG session and complete schema, internal plan, exact bind types including PG temporal/UUID. No arbitrary SQL or replay."
+      },
+      "zh-CN": {
+        "summary": "执行有界强类型 INSERT。",
+        "details": "调用方自有 PG 会话、完整 schema、内部计划、精确绑定含 PG 时间戳/UUID；不接受任意 SQL 或重放。"
+      }
+    },
+    {
+      "id": "wang-orm-postgresql::function:Update",
+      "en": {
+        "summary": "Execute bounded typed UPDATE by key.",
+        "details": "Selected typed values and key, caller owns transaction. Driver limits and unknown outcomes preserved."
+      },
+      "zh-CN": {
+        "summary": "按主键执行有界强类型 UPDATE。",
+        "details": "选定强类型值和主键，调用方管理事务；保留驱动限制及未知结果。"
+      }
+    },
+    {
+      "id": "wang-orm-postgresql::function:FindByPk",
+      "en": {
+        "summary": "Read at most one typed row by key.",
+        "details": "Exact new temporal/UUID column names/OIDs/nullability checked even for empty result metadata; wrong type closes/no partial/unknown."
+      },
+      "zh-CN": {
+        "summary": "按主键读取最多一条强类型行。",
+        "details": "即使空结果也检查新时间戳/UUID 列名/OID/可空性；不匹配关闭、无部分结果、未知。"
+      }
+    },
+    {
+      "id": "wang-orm-postgresql::function:Delete",
+      "en": {
+        "summary": "Execute bounded typed DELETE by key.",
+        "details": "Known validation does not dispatch; uncertain result never auto-replayed. Caller explicitly controls transaction."
+      },
+      "zh-CN": {
+        "summary": "按主键执行有界强类型 DELETE。",
+        "details": "已知校验失败不派发，未知不自动重放；事务由调用方显式控制。"
+      }
+    }
+  ]
+}

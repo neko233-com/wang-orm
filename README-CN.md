@@ -52,3 +52,5 @@ Mac VM/native 均实际插入、更新、查询、删除回滚，独立 psql
 typed5/5、PG 模拟协议4/4、MySQL 邻接3/3 均 VM/native。
 integration/RunPgTemporalCrud.sh 仅清理自有容器及临时产物；
 无真实 MySQL、远程 TLS 或全平台生产结论。
+
+自动生成 [API 参考](docs/Api.md)：编译器签名及明确范围的双语行为说明。

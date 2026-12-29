@@ -1,0 +1,170 @@
+{
+  "format": "wang-api-metadata/1",
+  "entries": [
+    {
+      "id": "wang-orm::class:BindingType",
+      "en": {
+        "summary": "Explicit complete column type schema.",
+        "details": "Kind plus decimal precision/scale; PG temporal/UUID kinds rejected by whole MySQL/SQLite schema including omitted/null values."
+      },
+      "zh-CN": {
+        "summary": "显式完整列绑定类型。",
+        "details": "Kind 和 decimal 精度/scale；MySQL/SQLite 发现 PG 时间戳/UUID 类型全 schema 拒绝，包括省略/null。"
+      }
+    },
+    {
+      "id": "wang-orm::class:TypedValue",
+      "en": {
+        "summary": "Exact typed input value.",
+        "details": "Use factory methods; fields validated against binding schema and nullability. Raw bytes detached. Timestamps int64 microseconds, UUID16 data."
+      },
+      "zh-CN": {
+        "summary": "精确强类型输入值。",
+        "details": "使用工厂；依 schema 和可空性验证字段，自有原始字节、时间戳 int64 微秒、UUID16。"
+      }
+    },
+    {
+      "id": "wang-orm::class:TypedParameter",
+      "en": {
+        "summary": "Detached ordered bound parameter.",
+        "details": "Column, Kind, explicit IsNull and separate typed payload; never interpolate into SQL."
+      },
+      "zh-CN": {
+        "summary": "独立有序绑定参数。",
+        "details": "Column、Kind、显式 IsNull 与独立强类型载荷，不插值进 SQL。"
+      }
+    },
+    {
+      "id": "wang-orm::class:TypedStatement",
+      "en": {
+        "summary": "Bound CRUD plan, not executing connection.",
+        "details": "Ok/SQL and ordered parameters, failure no SQL/parameters. Optional children build locally from inputs; do not accept arbitrary mutable plans."
+      },
+      "zh-CN": {
+        "summary": "绑定 CRUD 计划，不执行连接。",
+        "details": "Ok/SQL 和有序参数；失败无 SQL/参数。可选子包从输入内部生成，不接受任意可变计划。"
+      }
+    },
+    {
+      "id": "wang-orm::function:TypePostgreSqlTimestamp",
+      "en": {
+        "summary": "Declare PostgreSQL-only naive timestamp.",
+        "details": "OID1114 through optional PG driver adapter, exact finite PG2000 signed microseconds. MySQL/SQLite reject."
+      },
+      "zh-CN": {
+        "summary": "声明 PG 专属无时区时间戳。",
+        "details": "可选 PG 驱动 OID1114、精确有限 PG2000 有符号微秒；MySQL/SQLite 拒绝。"
+      }
+    },
+    {
+      "id": "wang-orm::function:TypePostgreSqlTimestampWithTimeZone",
+      "en": {
+        "summary": "Declare PostgreSQL-only UTC instant.",
+        "details": "OID1184; no timezone conversion or stored offset, exact finite PG2000 micros."
+      },
+      "zh-CN": {
+        "summary": "声明 PG 专属 UTC 瞬时。",
+        "details": "OID1184；不进行时区转换或存偏移，精确有限 PG2000 微秒。"
+      }
+    },
+    {
+      "id": "wang-orm::function:TypePostgreSqlUuid",
+      "en": {
+        "summary": "Declare PostgreSQL-only UUID.",
+        "details": "OID2950; exact canonical text or raw16, nullable schema explicit. No MySQL/SQLite coercion."
+      },
+      "zh-CN": {
+        "summary": "声明 PG 专属 UUID。",
+        "details": "OID2950；规范文本或原始16字节，明确可空性；不得转换到 MySQL/SQLite。"
+      }
+    },
+    {
+      "id": "wang-orm::function:PostgreSqlTimestampValue",
+      "en": {
+        "summary": "Construct naive timestamp value.",
+        "details": "Plan validates finite signed int64 microseconds since 2000-01-01; no Unix epoch conversion."
+      },
+      "zh-CN": {
+        "summary": "构造无时区时间戳值。",
+        "details": "计划验证 2000-01-01 起有限 int64 微秒，不转换 Unix epoch。"
+      }
+    },
+    {
+      "id": "wang-orm::function:PostgreSqlTimestampWithTimeZoneValue",
+      "en": {
+        "summary": "Construct UTC instant value.",
+        "details": "Plan validates [-211813488000000000,9223371331200000000), no offset/local conversion."
+      },
+      "zh-CN": {
+        "summary": "构造 UTC 瞬时值。",
+        "details": "计划校验 [-211813488000000000,9223371331200000000)，不转换偏移/本地时间。"
+      }
+    },
+    {
+      "id": "wang-orm::function:PostgreSqlUuidBytesValue",
+      "en": {
+        "summary": "Construct exact UUID raw value.",
+        "details": "Exactly16 bytes snapshotted; wrong length invalid. Use NullValue for SQL NULL."
+      },
+      "zh-CN": {
+        "summary": "构造精确 UUID 原始值。",
+        "details": "精确16字节快照，非法长度拒绝；SQL NULL 使用 NullValue。"
+      }
+    },
+    {
+      "id": "wang-orm::function:PostgreSqlUuidValue",
+      "en": {
+        "summary": "Construct canonical UUID value.",
+        "details": "Exact standard hexadecimal 8-4-4-4-12; case-insensitive text normalized to raw16, no generation."
+      },
+      "zh-CN": {
+        "summary": "构造规范 UUID 值。",
+        "details": "标准8-4-4-4-12十六进制，大小写文本转原始16字节，不生成。"
+      }
+    },
+    {
+      "id": "wang-orm::function:BuildTypedInsert",
+      "en": {
+        "summary": "Build a typed INSERT plan.",
+        "details": "Admit entire schema and actual typed values, schema column order and bounded params. No executing or interpolation."
+      },
+      "zh-CN": {
+        "summary": "生成强类型 INSERT 计划。",
+        "details": "校验完整 schema 和实际值，依列顺序、有界参数；不执行或插值。"
+      }
+    },
+    {
+      "id": "wang-orm::function:BuildTypedUpdate",
+      "en": {
+        "summary": "Build a primary-key typed UPDATE plan.",
+        "details": "Validated selected values and typed key last; one supported dialect, no implicit conversion."
+      },
+      "zh-CN": {
+        "summary": "生成主键强类型 UPDATE 计划。",
+        "details": "校验所选值及最后的强类型主键；单支持方言，无隐式转换。"
+      }
+    },
+    {
+      "id": "wang-orm::function:BuildTypedFindByPk",
+      "en": {
+        "summary": "Build one-key typed SELECT plan.",
+        "details": "Complete schema required even unused PG-only type; exact bound typed key, not raw interpolated SQL."
+      },
+      "zh-CN": {
+        "summary": "生成单主键强类型 SELECT 计划。",
+        "details": "要求完整 schema，即使未用 PG 专属类型；精确绑定主键，不插值。"
+      }
+    },
+    {
+      "id": "wang-orm::function:BuildTypedDelete",
+      "en": {
+        "summary": "Build one-key typed DELETE plan.",
+        "details": "Validated non-null typed key and full schema, ordered detached parameters, no execution."
+      },
+      "zh-CN": {
+        "summary": "生成单主键强类型 DELETE 计划。",
+        "details": "验证非空强类型主键和完整 schema，有序独立参数，不执行。"
+      }
+    }
+  ]
+}

@@ -127,3 +127,5 @@ typed null distinct. Run integration/RunPgTemporalCrud.sh (only disposable
 server, deletes own scratch/container). Root focused typed5/5 each and
 PG synthetic wire4/4 each; unchanged MySQL adapter3/3 each. No live
 MySQL/remote TLS or full ORM/platform production claim.
+
+Generated [API reference](docs/Api.md): checked signatures and explicitly scoped bilingual behavior.
