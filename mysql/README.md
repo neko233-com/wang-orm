@@ -66,3 +66,5 @@ TINYINT(1) 和0/1结果、text/bytes、DECIMAL精度/scale、空值约束
 实际独立 MariaDB11.8.10 Mac VM/native 插入/更新/查询/删除回滚
 及错误类型、布尔2、多影响行均通过；独立 SQL 精确观察两行及
 漂移模拟零剩余。仅自有测试资源，无真实远程/生产全平台承诺。
+
+Exact installed receipt (Wang 1.0.10 SHA256 `d96b52521219155ef07e0081250776515ac77ad1e186493973f2aef539a770c6`): child/root source `3ac6a9e37fb250b45da966ccd402ac8394c30d7f`, reviewed MySQL driver `794936c61e7c1a569bf3a226e9af54ad4202200d`, fresh isolated three-row v3 lock `8e867bae2613140fbd187db66a374cb484cadab6cb3895da574a2f5a4f951dcf`; offline installed nested list4, VM/native4/4 each, lock unchanged. Independent PG child lock `66d617230db1f4f6aa23b3b393298c3da1beffbcf2f1042567ad156e575c94b1`, same ORM source and PG driver `1e58cdfd97db51c6b47eac2785d0862d9c297c1d`, nested list4 and VM/native4/4 each. Cold nested synthetic tests are separate from the real disposable MariaDB CRUD proof.
