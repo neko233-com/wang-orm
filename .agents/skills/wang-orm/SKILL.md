@@ -9,25 +9,26 @@ description: "Build metadata-driven SQL, exact typed bound CRUD and additive mig
 Use the exact package API, not a guessed standard-library equivalent.
 
 - Package: `wang-orm`, manifest version `0.1.0`, entry `src/lib.wang`.
-- Source revision: `c26a6979e0023e5f48cf8dd2aab44a5c104558b3` (reviewed source, not a release tag).
-- Catalog source evidence: `aa738e9b353ce5a11a1e465c450a7c202ddddf67` (historical proof may differ from the source revision).
+- Source revision: `f38534a6b1e671b92b5f1c4c25dc0d248b30d04f` (reviewed source, not a release tag).
+- Catalog source evidence: `9770acd031d99f6cb61f92ee32f04ca1fe56c9eb` (historical proof may differ from the source revision).
 - Declared dependency aliases: none. Preserve a checked lock and the configured shared cache.
 - Read `wang.toml`, `src/lib.wang`, and `README.md` before implementing a consumer; exact signatures and limitations live there. Relative imports are case-sensitive.
 - For a new consumer, the named-ref descriptor is `orm = { git = "https://github.com/neko233-com/wang-orm", branch = "main" }` under `[dependencies]`. Verify the resolved commit against the source you reviewed and retain its exact lock. Import with `import orm;`. Do not silently update an existing lock.
 
 ## Choose the API
 
-`NewEntity`, `AppendColumn`, `PlanAddOnly`, `BuildBoundInsert`, `BuildBoundUpdate`, `BuildBoundDelete`, `BuildTypedInsert`, `BuildTypedUpdate`, `BuildTypedFindByPk`, `BuildTypedDelete`, `TypeInt16`, `TypeInt32`, `TypeInt64`, `TypeBoolean`, `TypeText`, `TypeBytes`, `TypeDecimal`, `NullValue`, `BytesValue`, `DecimalValue`
+`NewEntity`, `AppendColumn`, `PlanAddOnly`, `BuildBoundInsert`, `BuildBoundUpdate`, `BuildBoundDelete`, `BuildTypedInsert`, `BuildTypedUpdate`, `BuildTypedFindByPk`, `BuildTypedDelete`, `TypeInt16`, `TypeInt32`, `TypeInt64`, `TypeBoolean`, `TypeText`, `TypeBytes`, `TypeDecimal`, `NullValue`, `BytesValue`, `DecimalValue`, `TypePostgreSqlTimestamp`, `TypePostgreSqlTimestampWithTimeZone`, `TypePostgreSqlUuid`, `PostgreSqlTimestampValue`, `PostgreSqlTimestampWithTimeZoneValue`, `PostgreSqlUuidValue`, `PostgreSqlUuidBytesValue`
 
 - AppendColumn mutates owned metadata efficiently. Legacy AddColumn returns an independent snapshot.
 - Pass bound SQL and parameter list separately to a real driver; no value interpolation for untrusted data.
 - Typed CRUD uses complete exact column BindingType schema and TypedValue factories; TypeInt16/32/64, Boolean, Text, Bytes, Decimal precision/scale and explicit NullValue. Check Ok, typed order, detached Data; never interpolate values or trust arbitrary user SQL. Input schema must agree with actual database columns.
 - PG/MySQL codecs have independent exact source wire-byte fixture WANG_GATE_COMPILER=wang python3 -B integration/CheckDriverShape.py using existing reviewed driver checkouts; no DB execution.
-- Optional same-repo postgresql/mysql children accept typed CRUD inputs only and call the exact bounded driver; install child/root same immutable v3 snapshot plus reviewed driver pin. Cold ordinary application synthetic protocols passed; live DB execution pending; use child skills. Wang 6d03c20e now fixes direct exact installed test entry; fresh public nested list3/VM3/native3 each also pass offline. Use RunInstalledAdapterTest.sh <reviewed source pin>.
+- Optional same-repo postgresql/mysql children accept typed CRUD inputs only and call exact bounded driver. Install child/root same immutable v3 snapshot plus reviewed driver; actual cold nested list/VM/native4 PG and3 MySQL, lock unchanged. PG temporal/UUID actual disposable database CRUD/rollback with independent psql; MySQL remains synthetic. Use RunInstalledAdapterTest.sh <root exact pin> <PG exact pin>.
+- PostgreSQL-only types preserve finite naive/UTC int64 microseconds since 2000-01-01 and canonical UUID text/raw16, no conversion. Entire MySQL/SQLite schema containing them rejects, even unused/null. PG FindByPk verifies new-kind result names/OIDs/nullability; fail close on mismatch. RunPgTemporalCrud.sh only own disposable local PG.
 
 ## Boundaries
 
-- Root has no executing adapter or DB dependency; optional postgresql/mysql children implement bounded typed CRUD, actual synthetic protocol only, live DB/transaction acceptance pending. Legacy literal CRUD only trusted values. Typed plan max128 params,64KiB each raw bytes/text,512KiB budget; no implicit numeric/text coercion, DDL introspection, arbitrary SQL, SQLite wire or production platform claim.
+- Root has no executing adapter or DB dependency; optional postgresql/mysql children implement bounded typed CRUD, actual synthetic protocol and scoped real PG temporal CRUD/rollback, live MySQL pending. Legacy literal CRUD only trusted values. Typed plan max128 params,64KiB each raw bytes/text,512KiB budget; no implicit numeric/text coercion, DDL introspection, arbitrary SQL, SQLite wire or production platform claim.
 
 ## Local validation
 
