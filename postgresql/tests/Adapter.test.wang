@@ -79,3 +79,38 @@ fn TypedPgAdapterUpdateBindsKeyLast() {
     AssertEq(pipe.Sent,frames.Parse+frames.Bind+frames.Describe+frames.Execute+frames.Sync);
     AssertEq(pipe.Queries,1);
 }
+
+@Test
+fn TypedPgTemporalUuidExactWireAndResultType() {
+    const e=orm.NewEntity("match_records"); e.AppendColumn("id","UUID",true,true,""); e.AppendColumn("naive","TIMESTAMP",false,true,""); e.AppendColumn("utc","TIMESTAMPTZ",false,false,"");
+    const schema:Map<string,orm.BindingType> = Map.New(); schema.Set("id",orm.TypePostgreSqlUuid()); schema.Set("naive",orm.TypePostgreSqlTimestamp()); schema.Set("utc",orm.TypePostgreSqlTimestampWithTimeZone());
+    const key=orm.PostgreSqlUuidValue("00112233-4455-6677-8899-AABBCCDDEEFF");
+    const values:Map<string,orm.TypedValue> = Map.New(); values.Set("id",key); values.Set("naive",orm.PostgreSqlTimestampValue(-1)); values.Set("utc",orm.NullValue());
+    const insertResponse="310000000432000000046e00000004"+pg.CommandComplete("INSERT 0 1")+pg.ReadyForQuery();
+    const pipe=new FixtureTransport { Input:Crypto.HexDecodeBytes(insertResponse), Offset:0, Queries:0, Sent:"", Closed:false };
+    const session=new pg.Session { Transport:pipe, Started:true, Connected:true, Error:"", ReadyState:"I", ClientEncoding:"UTF8", TimeoutMs:1000, DeadlineUs:0 };
+    Assert(adapter.Insert(session,e,schema,values,4096).Ok);
+    const params:List<pg.BinaryParameter> = List.New(); params.Push(pg.UuidParameter("00112233-4455-6677-8899-aabbccddeeff")); params.Push(pg.TimestampMicrosecondsParameter(-1)); params.Push(pg.BinaryNullParameter(1184));
+    const insertFrames=pg.ExtendedBinaryQuery("INSERT INTO \"match_records\" (\"id\", \"naive\", \"utc\") VALUES ($1, $2, $3);",params);
+    AssertEq(pipe.Sent,insertFrames.Parse+insertFrames.Bind+insertFrames.Describe+insertFrames.Execute+insertFrames.Sync);
+    values.Set("naive",orm.PostgreSqlTimestampValue(9223371331200000000)); Assert(!adapter.Insert(session,e,schema,values,4096).Ok); AssertEq(pipe.Queries,1);
+    for mode in [0,1,2,3] {
+        var oid="0000045a";
+        if (mode==1) { oid="000004a0"; }
+        const metadata="0003"+"69640000000000000000000b860010ffffffff0001"+"6e6169766500000000000000"+oid+"0008ffffffff0001"+"75746300000000000000000004a00008ffffffff0001";
+        var row="00030000001000112233445566778899aabbccddeeff00000008ffffffffffffffff000000080020000000000001";
+        if (mode==2) { row="00030000001000112233445566778899aabbccddeeffffffffffffffffff"; }
+        if (mode==3) { row=""; }
+        var data="31000000043200000004"+Frame("54",metadata);
+        if (mode!=3) { data+=Frame("44",row); }
+        var tag="SELECT 1"; if (mode==3) { tag="SELECT 0"; }
+        data+=pg.CommandComplete(tag)+pg.ReadyForQuery();
+        const response=new FixtureTransport { Input:Crypto.HexDecodeBytes(data), Offset:0, Queries:0, Sent:"", Closed:false };
+        const selected=new pg.Session { Transport:response, Started:true, Connected:true, Error:"", ReadyState:"I", ClientEncoding:"UTF8", TimeoutMs:1000, DeadlineUs:0 };
+        const found=adapter.FindByPk(selected,e,schema,key,4096); AssertEq(response.Queries,1);
+        if (mode==0) { if (!found.Ok) { Io.Println(found.Error); } Assert(found.Ok); AssertEq(found.Rows.Get(0).Get(0).Text,"00112233-4455-6677-8899-aabbccddeeff"); AssertEq(found.Rows.Get(0).Get(1).TimestampMicrosecondsSince2000,-1); AssertEq(found.Rows.Get(0).Get(2).TimestampMicrosecondsSince2000,9007199254740993); }
+        if (mode==1) { Assert(!found.Ok&&found.UnknownOutcome&&!selected.Connected&&found.Rows.Len()==0); AssertEq(found.Error,"orm_unexpected_result_type"); }
+        if (mode==2) { Assert(!found.Ok&&found.UnknownOutcome&&!selected.Connected&&found.Rows.Len()==0); AssertEq(found.Error,"orm_unexpected_result_null"); }
+        if (mode==3) { Assert(found.Ok&&found.Rows.Len()==0); }
+    }
+}

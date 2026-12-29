@@ -11,7 +11,7 @@ trap 'rm -rf -- "$scratch"' EXIT HUP INT TERM
 for lane in postgresql mysql; do
   (
     mkdir -p "$scratch/$lane/app/tests/nested"; cd "$scratch/$lane/app"; export WANG_HOME="$scratch/$lane/home"
-    if [[ "$lane" == postgresql ]]; then driver=pg; origin=wang-pg; driver_pin=01ce1b73e797532e48ce15353433acaa2a960e63
+    if [[ "$lane" == postgresql ]]; then driver=pg; origin=wang-pg; driver_pin="${2:-01ce1b73e797532e48ce15353433acaa2a960e63}"
     else driver=mysql; origin=wang-mysql; driver_pin=524e6747a36e1c392fc0066e123ed58b98345938; fi
     git -C "$root" show "$pin:$lane/tests/Adapter.test.wang" | sed 's@import "../src/Lib.wang" as adapter;@import adapter;@' > tests/nested/Adapter.test.wang
     printf 'fn main() {}\n' > Main.wang

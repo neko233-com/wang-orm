@@ -12,3 +12,6 @@ description: "Use opt-in bounded typed ORM CRUD on an owned wang-pg session, wit
 - Exact cold application lock SHA-256 `3f2b2b81138a892d69d8c0418ccee5980aeb32bfd5cd1e5a0ce095537c23dd8f` with Git transport disabled. No user cache or database changed.
 
 - For actual cold installed test CLI on compiler with TestFile support, `WANG_GATE_COMPILER=wang bash integration/RunInstalledAdapterTest.sh 9d2da5374b0fdc409d0eb9b0e285247a8ea58494`. This remains synthetic protocol behavior; no live DB.
+
+- Current PG temporal/UUID source requires driver exact pin `1e58cdfd97db51c6b47eac2785d0862d9c297c1d`; historical root/driver pin above is only for its previous receipt. Use root TypePostgreSqlTimestamp/TypePostgreSqlTimestampWithTimeZone/TypePostgreSqlUuid and matching values; finite exact signed micros since PG2000 epoch, no timezone coercion, raw UUID16 or canonical text, typed null. New kinds' returned column names/OIDs and nullability verified; mismatch closes/unknown. MySQL and SQLite reject this schema.
+- Actual local disposable PG16.16 VM/native typed CRUD transaction/rollback independently verified by psql; synthetic transport4/4 each. Run integration/RunPgTemporalCrud.sh only with cached disposable Kiri and headroom. No remote/TLS/live MySQL production scope. Current cold exact lock receipt follows.

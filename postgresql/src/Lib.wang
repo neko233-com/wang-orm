@@ -6,7 +6,7 @@ import pg;
 fn oidFor(kind:string) -> int32 {
     if (kind=="int16") { return 21; } if (kind=="int32") { return 23; } if (kind=="int64") { return 20; }
     if (kind=="bool") { return 16; } if (kind=="text") { return 25; } if (kind=="bytes") { return 17; }
-    if (kind=="decimal") { return 1700; } return 0;
+    if (kind=="decimal") { return 1700; } if (kind=="timestamp_without_time_zone") { return 1114; } if (kind=="timestamp_with_time_zone") { return 1184; } if (kind=="uuid") { return 2950; } return 0;
 }
 fn pgParameter(parameter:orm.TypedParameter) -> pg.BinaryParameter {
     if (parameter.IsNull) { return pg.BinaryNullParameter(oidFor(parameter.Kind)); }
@@ -17,6 +17,9 @@ fn pgParameter(parameter:orm.TypedParameter) -> pg.BinaryParameter {
     if (parameter.Kind=="text") { return pg.BinaryTextParameter(parameter.Text); }
     if (parameter.Kind=="bytes") { return pg.BytesParameter(parameter.Data); }
     if (parameter.Kind=="decimal") { return pg.NumericParameter(parameter.Text); }
+    if (parameter.Kind=="timestamp_without_time_zone") { return pg.TimestampMicrosecondsParameter(parameter.Integer); }
+    if (parameter.Kind=="timestamp_with_time_zone") { return pg.TimestampWithTimeZoneMicrosecondsParameter(parameter.Integer); }
+    if (parameter.Kind=="uuid") { return pg.UuidBytesParameter(parameter.Data); }
     return pg.BinaryNullParameter(0);
 }
 fn fail(error:string,unknown:bool) -> pg.BinaryTable {
@@ -48,4 +51,20 @@ pub fn Update(session:pg.Session,entity:orm.Entity,schema:Map<string,orm.Binding
 // @api Execute typed DELETE by primary key. | 按主键执行强类型删除。
 pub fn Delete(session:pg.Session,entity:orm.Entity,schema:Map<string,orm.BindingType>,key:orm.TypedValue,maxReplyBytes:int32) -> pg.BinaryTable { return executePlan(session,orm.BuildTypedDelete("postgresql",entity,schema,key),1,maxReplyBytes); }
 // @api Read at most one typed row by primary key. | 按主键读取至多一行强类型结果。
-pub fn FindByPk(session:pg.Session,entity:orm.Entity,schema:Map<string,orm.BindingType>,key:orm.TypedValue,maxReplyBytes:int32) -> pg.BinaryTable { return executePlan(session,orm.BuildTypedFindByPk("postgresql",entity,schema,key),entity.Columns.Len() as int32,maxReplyBytes); }
+pub fn FindByPk(session:pg.Session,entity:orm.Entity,schema:Map<string,orm.BindingType>,key:orm.TypedValue,maxReplyBytes:int32) -> pg.BinaryTable {
+    const result=executePlan(session,orm.BuildTypedFindByPk("postgresql",entity,schema,key),entity.Columns.Len() as int32,maxReplyBytes);
+    if (!result.Ok) { return result; }
+    for i in 0..entity.Columns.Len() {
+        const column=entity.Columns.Get(i); const binding=schema.Get(column.Name);
+        if (binding.Kind=="timestamp_without_time_zone" || binding.Kind=="timestamp_with_time_zone" || binding.Kind=="uuid") {
+            const observed=result.Columns.Get(i);
+            if (observed.Name!=column.Name || observed.Oid!=oidFor(binding.Kind)) { pg.CloseSession(session); return fail("orm_unexpected_result_type",true); }
+            if (result.Rows.Len()==1) {
+                const cell=result.Rows.Get(0).Get(i);
+                if (cell.Kind=="null" && (column.NotNull || column.PrimaryKey)) { pg.CloseSession(session); return fail("orm_unexpected_result_null",true); }
+                if (cell.Kind!="null" && cell.Kind!=binding.Kind) { pg.CloseSession(session); return fail("orm_unexpected_result_type",true); }
+            }
+        }
+    }
+    return result;
+}

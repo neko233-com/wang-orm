@@ -32,3 +32,23 @@ Wang 1.0.10 Mac arm64 精确编译器 SHA256 `35f2e625b11b2976bb646ea1b2ea1d656b
 两个可选执行子包已实际从公开源 `9d2da5374b0fdc409d0eb9b0e285247a8ea58494` 冷安装同仓根/子包及独立固定驱动，三包 v3 锁离线不变，普通文件应用严格所有权与模拟协议 VM/native 各 3/3 通过。此前直接安装包 `wang test` 拒绝 E_GIT_PACKAGE_SCOPE，已由 Wang 6d03c20e 修复；普通应用证据单独记录，真实数据库仍未验收。
 
 修复后精确 Wang 1.0.10 Mac 编译器 SHA256 b0f1664c7dc80e63d75d9bc056843f7ec85a7c25c75868f59c0381fcb2a8baed：两子包重新实际冷安装精确三包锁、离线 `wang test --list` 各三例、VM/native 各 3/3，锁与此前 SHA256 完全一致。复验脚本 integration/RunInstalledAdapterTest.sh，未测试真实数据库。
+
+## PostgreSQL 精确时间戳 / UUID 强类型 CRUD
+
+TypePostgreSqlTimestamp / TypePostgreSqlTimestampWithTimeZone /
+TypePostgreSqlUuid 及对应 PostgreSqlTimestampValue、
+PostgreSqlTimestampWithTimeZoneValue、PostgreSqlUuidValue /
+PostgreSqlUuidBytesValue 为 PG 专属绑定类型。时间戳原样保存
+2000-01-01 起 int64 微秒（无时区 / UTC 瞬时），有限区间
+[-211813488000000000,9223371331200000000)，UUID 标准文本或16原始
+字节快照、typed null。MySQL/SQLite 整个 schema 遇到任一 PG 专属
+类型（即使 omitted/null）拒绝，禁止隐式转换。PG 子包绑定
+OID1114/1184/2950，FindByPk 对新增类型验证列名/OID、Kind、非空约束；
+不一致关闭、未知结果、无部分行/不自动重放。
+
+真实独立 PG16.16 Kiri（1CPU/256MiB、本机随机端口/合成 SCRAM）
+Mac VM/native 均实际插入、更新、查询、删除回滚，独立 psql
+确认两行 UUID + naive -1 + UTC 9007199254740993 微秒。根层
+typed5/5、PG 模拟协议4/4、MySQL 邻接3/3 均 VM/native。
+integration/RunPgTemporalCrud.sh 仅清理自有容器及临时产物；
+无真实 MySQL、远程 TLS 或全平台生产结论。

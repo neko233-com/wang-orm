@@ -16,3 +16,19 @@ Exact Wang 1.0.10 Mac compiler 35f2e625b11b2976bb646ea1b2ea1d656bec898b7ce970b9d
 Cold public application pin: `9d2da5374b0fdc409d0eb9b0e285247a8ea58494` (same root/member snapshot), exact driver above. Isolated fresh WANG_HOME resolved three-package v3 lock SHA-256 `3f2b2b81138a892d69d8c0418ccee5980aeb32bfd5cd1e5a0ce095537c23dd8f`. With Git transport disabled: strict installed ownership, ordinary filesystem VM/native each three identical synthetic driver scenario bodies passed, lock unchanged, owned scratch removed. The earlier Wang 1.0.10 compiler refused direct installed `wang test` with `E_GIT_PACKAGE_SCOPE`; that ordinary app fixture is historical, not a test-runner claim. Current fixed compiler proof below. Live real database remains pending. Reproduce `WANG_GATE_COMPILER=wang bash integration/RunColdAdapter.sh 9d2da5374b0fdc409d0eb9b0e285247a8ea58494` from parent.
 
 Wang [6d03c20e](https://github.com/neko233-com/wang-mig/commit/6d03c20e383c1526cd88e8e86680b797477b5ced) resolves the installed test-entry blocker. Exact grouped 1.0.10 Mac compiler SHA256 `b0f1664c7dc80e63d75d9bc056843f7ec85a7c25c75868f59c0381fcb2a8baed`: fresh public exact root/member and driver lock (same `3f2b2b81138a892d69d8c0418ccee5980aeb32bfd5cd1e5a0ce095537c23dd8f`), Git disabled, real nested `wang test --list --json` three cases, strict VM/native 3/3 each, lock unchanged. Run `WANG_GATE_COMPILER=wang bash integration/RunInstalledAdapterTest.sh 9d2da5374b0fdc409d0eb9b0e285247a8ea58494`. Same deterministic mock protocol tests, not live DB validation.
+
+## Current temporal/UUID extension
+
+Driver pin for current source: `1e58cdfd97db51c6b47eac2785d0862d9c297c1d`
+(the older pin above applies only to historical receipts). Root temporal/UUID
+types use finite int64 PostgreSQL2000 epoch microseconds, distinct naive vs
+UTC instant, and raw UUID16/strict text, typed null. Exact result metadata
+name and OID and non-nullable new kinds enforced, malformed result fails
+closed/unknown/no replay. Root and other dialects remain driver-free and
+reject these PG-only schema types. Actual synthetic transport4/4 VM/native
+and real disposable PG16.16 local Mac VM/native insert/update/find/delete
+rollback, independent psql exact two UUID rows, pre-epoch -1,
+9007199254740993 micros. No auth/TLS/remote server or broad ORM guarantee.
+Run integration/RunPgTemporalCrud.sh from parent, no user DB. Compiler
+b0f1664c7dc80e63d75d9bc056843f7ec85a7c25c75868f59c0381fcb2a8baed.
+Current exact fresh cold lock receipt follows after publication.

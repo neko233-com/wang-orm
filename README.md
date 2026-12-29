@@ -99,3 +99,31 @@ Optional same-repo `postgresql` and `mysql` children now contain a bounded execu
 Both optional adapter children now pass actual cold exact public same-snapshot application installation (source `9d2da5374b0fdc409d0eb9b0e285247a8ea58494`, fixed reviewed PG/MySQL root driver). Isolated v3 locks remain byte-identical with Git disabled through strict ownership and ordinary filesystem native/VM synthetic scenario bodies 3/3 each child. The historical direct installed `wang test` E_GIT_PACKAGE_SCOPE rejection is now resolved by Wang 6d03c20e; ordinary consumer evidence remains separate. No actual database acceptance yet.
 
 Actual fixed Wang 1.0.10 Mac compiler SHA256 b0f1664c7dc80e63d75d9bc056843f7ec85a7c25c75868f59c0381fcb2a8baed: fresh exact installed root/member plus driver graphs, Git disabled; both nested `wang test --list --json` three cases and strict VM/native3/3 each, identical prior lock SHA256. Reproduce via `integration/RunInstalledAdapterTest.sh 9d2da5374b0fdc409d0eb9b0e285247a8ea58494`. No live DB acceptance.
+
+## PostgreSQL exact temporal and UUID typed CRUD
+
+PostgreSQL-only schema types `TypePostgreSqlTimestamp`,
+`TypePostgreSqlTimestampWithTimeZone`, `TypePostgreSqlUuid` and matching
+`PostgreSqlTimestampValue`, `PostgreSqlTimestampWithTimeZoneValue`,
+`PostgreSqlUuidValue` / `PostgreSqlUuidBytesValue` preserve int64 signed
+microseconds since 2000-01-01 (naive wall timestamp vs UTC instant),
+finite [-211813488000000000,9223371331200000000), canonical 36-character UUID
+or exact16 bytes. Explicit typed null and owned bytes; no interpolation,
+calendar conversion, generation, float coercion. Every binding schema
+containing these kinds is rejected by MySQL and SQLite, including omitted
+or null values.
+
+Optional postgresql adapter binds driver OIDs1114/1184/2950, exact driver
+source `1e58cdfd97db51c6b47eac2785d0862d9c297c1d`. FindByPk verifies
+the new temporal/UUID result columns' name/OID even for empty results,
+nullability, exact Kind. A mismatched result closes and returns unknown
+outcome with no partial row. No auto-replay.
+
+Actual independent cached disposable PG16.16 local SCRAM (Kiri 1CPU/256MiB):
+Mac VM/native typed Insert/Update/FindByPk/Delete and rollback confirmed
+two UUID-key records, naive -1 and UTC signed 9007199254740993 microseconds
+via independent psql. Invalid wrong timestamp kind fails before dispatch,
+typed null distinct. Run integration/RunPgTemporalCrud.sh (only disposable
+server, deletes own scratch/container). Root focused typed5/5 each and
+PG synthetic wire4/4 each; unchanged MySQL adapter3/3 each. No live
+MySQL/remote TLS or full ORM/platform production claim.

@@ -1,0 +1,24 @@
+// Actual disposable PostgreSQL typed ORM CRUD. Never connect to user's DB.
+import orm;
+import pg;
+import adapter;
+fn main() {
+    const args=Os.Args(); AssertEq(args.Len(),4); const lane=args[2]; const session=pg.ConnectLocalScram("127.0.0.1:"+args[0],"postgres","wang",args[1],args[3],2000); Assert(session.Connected);
+    Assert(pg.ExecuteBinary(session,"CREATE TABLE IF NOT EXISTS orm_temporal (id UUID PRIMARY KEY, naive TIMESTAMP(6) NOT NULL, utc TIMESTAMPTZ(6))",List.New(),4,2,65536).Ok);
+    const e=orm.NewEntity("orm_temporal"); e.AppendColumn("id","UUID",true,true,""); e.AppendColumn("naive","TIMESTAMP",false,true,""); e.AppendColumn("utc","TIMESTAMPTZ",false,false,"");
+    const schema:Map<string,orm.BindingType> = Map.New(); schema.Set("id",orm.TypePostgreSqlUuid()); schema.Set("naive",orm.TypePostgreSqlTimestamp()); schema.Set("utc",orm.TypePostgreSqlTimestampWithTimeZone());
+    var uuid="00112233-4455-6677-8899-aabbccddeeff"; if (lane=="native") { uuid="ffeeddcc-bbaa-9988-7766-554433221100"; }
+    const key=orm.PostgreSqlUuidValue(uuid); const values:Map<string,orm.TypedValue> = Map.New(); values.Set("id",key); values.Set("naive",orm.PostgreSqlTimestampValue(-1)); values.Set("utc",orm.NullValue());
+    Assert(pg.BeginTransaction(session).Ok);
+    Assert(adapter.Insert(session,e,schema,values,4096).Ok);
+    const inserted=adapter.FindByPk(session,e,schema,key,4096); Assert(inserted.Ok&&inserted.Rows.Len()==1); AssertEq(inserted.Rows.Get(0).Get(0).Text,uuid); AssertEq(inserted.Rows.Get(0).Get(1).TimestampMicrosecondsSince2000,-1); AssertEq(inserted.Rows.Get(0).Get(2).Kind,"null");
+    const update:Map<string,orm.TypedValue> = Map.New(); update.Set("utc",orm.PostgreSqlTimestampWithTimeZoneValue(9007199254740993));
+    Assert(adapter.Update(session,e,schema,key,update,4096).Ok);
+    const found=adapter.FindByPk(session,e,schema,key,4096); Assert(found.Ok&&found.Rows.Len()==1); AssertEq(found.Rows.Get(0).Get(2).TimestampMicrosecondsSince2000,9007199254740993);
+    Assert(pg.CommitTransaction(session).Ok);
+    // Rollback must restore the row after a real typed delete.
+    Assert(pg.BeginTransaction(session).Ok); Assert(adapter.Delete(session,e,schema,key,4096).Ok); Assert(adapter.FindByPk(session,e,schema,key,4096).Rows.Len()==0); Assert(pg.RollbackTransaction(session).Ok);
+    Assert(adapter.FindByPk(session,e,schema,key,4096).Rows.Len()==1);
+    update.Set("utc",orm.PostgreSqlTimestampValue(2)); const invalid=adapter.Update(session,e,schema,key,update,4096); Assert(!invalid.Ok&&!invalid.UnknownOutcome&&session.Connected); pg.CloseSession(session);
+    Io.Println("PG ORM temporal/UUID actual insert/update/find/delete rollback PASS "+lane);
+}

@@ -119,3 +119,26 @@ fn TypedParameterCountAndByteBudgetAreBounded() {
     const excessive=orm.BuildTypedInsert("postgresql",many,schema,parameters);
     Assert(!excessive.Ok); AssertEq(excessive.Error,"typed_parameter_count");
 }
+
+@Test
+fn PostgreSqlTemporalUuidDescriptorsAreExactAndDialectBound() {
+    const e=orm.NewEntity("match_records"); e.AppendColumn("id","UUID",true,true,""); e.AppendColumn("local_time","TIMESTAMP",false,true,""); e.AppendColumn("utc","TIMESTAMPTZ",false,false,"");
+    const schema:Map<string,orm.BindingType> = Map.New(); schema.Set("id",orm.TypePostgreSqlUuid()); schema.Set("local_time",orm.TypePostgreSqlTimestamp()); schema.Set("utc",orm.TypePostgreSqlTimestampWithTimeZone());
+    const raw=Crypto.HexDecodeBytes("00112233445566778899aabbccddeeff"); const id=orm.PostgreSqlUuidBytesValue(raw);
+    const values:Map<string,orm.TypedValue> = Map.New(); values.Set("id",id); values.Set("local_time",orm.PostgreSqlTimestampValue(-1)); values.Set("utc",orm.PostgreSqlTimestampWithTimeZoneValue(9007199254740993));
+    raw[0]=255;
+    const plan=orm.BuildTypedInsert("postgresql",e,schema,values); Assert(plan.Ok); AssertEq(plan.Parameters.Len(),3);
+    AssertEq(plan.Parameters.Get(0).Kind,"uuid"); AssertEq(Crypto.HexEncode(plan.Parameters.Get(0).Data),"00112233445566778899aabbccddeeff"); AssertEq(plan.Parameters.Get(1).Integer,-1); AssertEq(plan.Parameters.Get(2).Integer,9007199254740993);
+    id.Data[0]=255; AssertEq(Crypto.HexEncode(plan.Parameters.Get(0).Data),"00112233445566778899aabbccddeeff");
+    const key=orm.PostgreSqlUuidValue("00112233-4455-6677-8899-AABBCCDDEEFF");
+    Assert(orm.BuildTypedFindByPk("postgresql",e,schema,key).Ok); Assert(!orm.BuildTypedFindByPk("mysql",e,schema,key).Ok); Assert(!orm.BuildTypedFindByPk("sqlite",e,schema,key).Ok);
+    values.Set("utc",orm.NullValue()); Assert(orm.BuildTypedInsert("postgresql",e,schema,values).Parameters.Get(2).IsNull);
+    values.Set("utc",orm.PostgreSqlTimestampValue(1)); Assert(!orm.BuildTypedInsert("postgresql",e,schema,values).Ok);
+    values.Set("utc",orm.PostgreSqlTimestampWithTimeZoneValue(9223371331200000000)); Assert(!orm.BuildTypedInsert("postgresql",e,schema,values).Ok);
+    values.Set("utc",orm.PostgreSqlTimestampWithTimeZoneValue(-211813488000000001)); Assert(!orm.BuildTypedInsert("postgresql",e,schema,values).Ok);
+    values.Set("utc",orm.PostgreSqlTimestampWithTimeZoneValue(-211813488000000000)); Assert(orm.BuildTypedInsert("postgresql",e,schema,values).Ok);
+    for invalid in ["","00112233445566778899aabbccddeeff","00112233-4455-6677-8899-aabbccddeefg","00112233_4455-6677-8899-aabbccddeeff"] { Assert(!orm.BuildTypedDelete("postgresql",e,schema,orm.PostgreSqlUuidValue(invalid)).Ok); }
+    Assert(!orm.BuildTypedDelete("postgresql",e,schema,orm.PostgreSqlUuidBytesValue(Bytes.New(15))).Ok);
+    Assert(!orm.BuildTypedDelete("postgresql",e,schema,orm.NullValue()).Ok);
+    values.Set("local_time",orm.NullValue()); Assert(!orm.BuildTypedInsert("postgresql",e,schema,values).Ok);
+}
