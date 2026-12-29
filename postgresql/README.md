@@ -32,3 +32,13 @@ rollback, independent psql exact two UUID rows, pre-epoch -1,
 Run integration/RunPgTemporalCrud.sh from parent, no user DB. Compiler
 b0f1664c7dc80e63d75d9bc056843f7ec85a7c25c75868f59c0381fcb2a8baed.
 Current exact fresh cold lock receipt follows after publication.
+
+Current exact public root/member `9770acd031d99f6cb61f92ee32f04ca1fe56c9eb`
+with PG `1e58cdfd97db51c6b47eac2785d0862d9c297c1d`: fresh isolated v3
+three-row graph, offline nested installed list4 and VM/native4/4 each,
+unchanged SHA256 lock `3a8524d597d73c0b956dbab8d410c90318729d3df410ac7c74d0c5b9ac493296`.
+Same root and historical unchanged MySQL driver, fresh exact three-row
+lock `ca39ea0c85481462b7e54a4cb7682ff4dac6b03ccedbe050979765d3f78b8e1a`,
+offline list3 and VM/native3/3. Git disabled after acquisition. These are
+actual installed synthetic protocol tests, separate from live local PG gate.
+Run integration/RunInstalledAdapterTest.sh with both exact root and PG pins.

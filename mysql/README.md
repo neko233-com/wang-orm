@@ -16,3 +16,10 @@ Exact Wang 1.0.10 Mac compiler 35f2e625b11b2976bb646ea1b2ea1d656bec898b7ce970b9d
 Cold public application pin: `9d2da5374b0fdc409d0eb9b0e285247a8ea58494` (same root/member snapshot), exact driver above. Isolated fresh WANG_HOME resolved three-package v3 lock SHA-256 `89b658117103c5e7998848cfe92b53df7dae496a5790bb9a46b3563b6f3f9aea`. With Git transport disabled: strict installed ownership, ordinary filesystem VM/native each three identical synthetic driver scenario bodies passed, lock unchanged, owned scratch removed. The earlier Wang 1.0.10 compiler refused direct installed `wang test` with `E_GIT_PACKAGE_SCOPE`; that ordinary app fixture is historical, not a test-runner claim. Current fixed compiler proof below. Live real database remains pending. Reproduce `WANG_GATE_COMPILER=wang bash integration/RunColdAdapter.sh 9d2da5374b0fdc409d0eb9b0e285247a8ea58494` from parent.
 
 Wang [6d03c20e](https://github.com/neko233-com/wang-mig/commit/6d03c20e383c1526cd88e8e86680b797477b5ced) resolves the installed test-entry blocker. Exact grouped 1.0.10 Mac compiler SHA256 `b0f1664c7dc80e63d75d9bc056843f7ec85a7c25c75868f59c0381fcb2a8baed`: fresh public exact root/member and driver lock (same `89b658117103c5e7998848cfe92b53df7dae496a5790bb9a46b3563b6f3f9aea`), Git disabled, real nested `wang test --list --json` three cases, strict VM/native 3/3 each, lock unchanged. Run `WANG_GATE_COMPILER=wang bash integration/RunInstalledAdapterTest.sh 9d2da5374b0fdc409d0eb9b0e285247a8ea58494`. Same deterministic mock protocol tests, not live DB validation.
+
+Current root/member `9770acd031d99f6cb61f92ee32f04ca1fe56c9eb` with
+the previously reviewed exact MySQL driver: fresh isolated three-row v3
+lock `ca39ea0c85481462b7e54a4cb7682ff4dac6b03ccedbe050979765d3f78b8e1a`,
+Git disabled, nested list3 and strict VM/native3/3, unchanged lock.
+PostgreSQL-specific schema types are rejected by this adapter; no MySQL
+temporal support or live MySQL ORM acceptance.
