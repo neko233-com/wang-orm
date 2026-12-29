@@ -9,7 +9,7 @@ description: "Build metadata-driven SQL, exact typed bound CRUD and additive mig
 Use the exact package API, not a guessed standard-library equivalent.
 
 - Package: `wang-orm`, manifest version `0.1.0`, entry `src/lib.wang`.
-- Source revision: `03d54f88ac603a0bb6edad89678f979fb0161ffa` (reviewed source, not a release tag).
+- Source revision: `c26a6979e0023e5f48cf8dd2aab44a5c104558b3` (reviewed source, not a release tag).
 - Catalog source evidence: `aa738e9b353ce5a11a1e465c450a7c202ddddf67` (historical proof may differ from the source revision).
 - Declared dependency aliases: none. Preserve a checked lock and the configured shared cache.
 - Read `wang.toml`, `src/lib.wang`, and `README.md` before implementing a consumer; exact signatures and limitations live there. Relative imports are case-sensitive.
@@ -23,7 +23,7 @@ Use the exact package API, not a guessed standard-library equivalent.
 - Pass bound SQL and parameter list separately to a real driver; no value interpolation for untrusted data.
 - Typed CRUD uses complete exact column BindingType schema and TypedValue factories; TypeInt16/32/64, Boolean, Text, Bytes, Decimal precision/scale and explicit NullValue. Check Ok, typed order, detached Data; never interpolate values or trust arbitrary user SQL. Input schema must agree with actual database columns.
 - PG/MySQL codecs have independent exact source wire-byte fixture WANG_GATE_COMPILER=wang python3 -B integration/CheckDriverShape.py using existing reviewed driver checkouts; no DB execution.
-- Optional same-repo postgresql/mysql children accept typed CRUD inputs only and call the exact bounded driver; install child/root same immutable v3 snapshot plus reviewed driver pin. Cold ordinary application synthetic protocols passed; live DB execution pending; use child skills.
+- Optional same-repo postgresql/mysql children accept typed CRUD inputs only and call the exact bounded driver; install child/root same immutable v3 snapshot plus reviewed driver pin. Cold ordinary application synthetic protocols passed; live DB execution pending; use child skills. Wang 6d03c20e now fixes direct exact installed test entry; fresh public nested list3/VM3/native3 each also pass offline. Use RunInstalledAdapterTest.sh <reviewed source pin>.
 
 ## Boundaries
 
