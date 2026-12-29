@@ -28,3 +28,5 @@ Int16/32 范围严格，Int64 精确；UTF-8 文本禁止 NUL（使用 bytes）�
 Wang 1.0.10 Mac arm64 精确编译器 SHA256 `35f2e625b11b2976bb646ea1b2ea1d656bec898b7ce970b9dbd0c335d49573df`：严格包/调用者、Typed VM/native 各 4/4、旧 Bound 受影响各 2/2；独立 Python 对真实 PG Parse OID/Binary Bind 和 MySQL COM_STMT_EXECUTE 类型/NULL 位图/字节作 VM/native 两次校验（固定公开源版本见脚本）。执行 `WANG_GATE_COMPILER=wang python3 -B integration/CheckDriverShape.py` 使用已有驱动 checkout，不下载或连接数据库。PG/MySQL 现有驱动支持真实参数绑定；本阶段只证明纯 ORM 描述和编码兼容，不是执行型 ORM 适配器、事务、真数据库、SQLite wire 或跨平台验收。
 
 可选同仓 `postgresql` 与 `mysql` 子包包含受限执行型强类型 CRUD 路径及模拟协议测试；根包无驱动依赖。实际数据库验收仍待完成，边界及精确安装方式见子包文档。
+
+两个可选执行子包已实际从公开源 `9d2da5374b0fdc409d0eb9b0e285247a8ea58494` 冷安装同仓根/子包及独立固定驱动，三包 v3 锁离线不变，普通文件应用严格所有权与模拟协议 VM/native 各 3/3 通过。当前直接安装包 `wang test` 拒绝 E_GIT_PACKAGE_SCOPE，普通应用证据单独记录；真实数据库仍未验收。

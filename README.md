@@ -95,3 +95,5 @@ No executing ORM adapter, transaction, real DB, SQLite wire, platform or
 performance acceptance in this stage.
 
 Optional same-repo `postgresql` and `mysql` children now contain a bounded executing typed CRUD path with exact reviewed driver mapping and synthetic protocol tests. Root remains driver-free. Real database acceptance is explicitly pending; see scoped child README/skills for boundaries and exact app lock workflow.
+
+Both optional adapter children now pass actual cold exact public same-snapshot application installation (source `9d2da5374b0fdc409d0eb9b0e285247a8ea58494`, fixed reviewed PG/MySQL root driver). Isolated v3 locks remain byte-identical with Git disabled through strict ownership and ordinary filesystem native/VM synthetic scenario bodies 3/3 each child. Direct installed `wang test` currently rejects E_GIT_PACKAGE_SCOPE; ordinary consumer evidence is separate. No actual database acceptance yet.
