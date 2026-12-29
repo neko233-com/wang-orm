@@ -495,6 +495,30 @@ pub fn TypeInt64() -> BindingType { return new BindingType { Kind:"int64", Preci
 pub fn TypeBoolean() -> BindingType { return new BindingType { Kind:"bool", Precision:0, Scale:0 }; }
 pub fn TypeText() -> BindingType { return new BindingType { Kind:"text", Precision:0, Scale:0 }; }
 pub fn TypeBytes() -> BindingType { return new BindingType { Kind:"bytes", Precision:0, Scale:0 }; }
+// PostgreSQL-only exact binding descriptors. Dialect admission is checked for the entire schema.
+pub fn TypePostgreSqlTimestamp() -> BindingType { return new BindingType { Kind:"timestamp_without_time_zone", Precision:0, Scale:0 }; }
+pub fn TypePostgreSqlTimestampWithTimeZone() -> BindingType { return new BindingType { Kind:"timestamp_with_time_zone", Precision:0, Scale:0 }; }
+pub fn TypePostgreSqlUuid() -> BindingType { return new BindingType { Kind:"uuid", Precision:0, Scale:0 }; }
+pub fn PostgreSqlTimestampValue(microsecondsSince2000:int64) -> TypedValue { return new TypedValue { Kind:"timestamp_without_time_zone", Integer:microsecondsSince2000, Boolean:false, Text:"", Data:Bytes.New(0) }; }
+pub fn PostgreSqlTimestampWithTimeZoneValue(microsecondsSince2000:int64) -> TypedValue { return new TypedValue { Kind:"timestamp_with_time_zone", Integer:microsecondsSince2000, Boolean:false, Text:"", Data:Bytes.New(0) }; }
+pub fn PostgreSqlUuidBytesValue(value:bytes) -> TypedValue {
+    if (value.Len()!=16) { return new TypedValue { Kind:"invalid", Integer:0, Boolean:false, Text:"", Data:Bytes.New(0) }; }
+    return new TypedValue { Kind:"uuid", Integer:0, Boolean:false, Text:"", Data:value.Slice(0,16) };
+}
+pub fn PostgreSqlUuidValue(value:string) -> TypedValue {
+    if (value.AsBytes().Len()!=36) { return PostgreSqlUuidBytesValue(Bytes.New(0)); }
+    const raw=value.AsBytes(); var hex="";
+    for i in 0..36 {
+        if (i==8 || i==13 || i==18 || i==23) { if (raw[i]!=45) { return PostgreSqlUuidBytesValue(Bytes.New(0)); } }
+        else {
+            const b=raw[i];
+            if (!(b>=48&&b<=57) && !(b>=65&&b<=70) && !(b>=97&&b<=102)) { return PostgreSqlUuidBytesValue(Bytes.New(0)); }
+            hex+=value.Substr(i,1);
+        }
+    }
+    return PostgreSqlUuidBytesValue(Crypto.HexDecodeBytes(hex));
+}
+fn PostgreSqlOnlyKind(kind:string) -> bool { return kind=="timestamp_without_time_zone" || kind=="timestamp_with_time_zone" || kind=="uuid"; }
 pub fn TypeDecimal(precision:int32,scale:int32) -> BindingType { return new BindingType { Kind:"decimal", Precision:precision, Scale:scale }; }
 pub fn Int16Value(value:int64) -> TypedValue { return new TypedValue { Kind:"int16", Integer:value, Boolean:false, Text:"", Data:Bytes.New(0) }; }
 pub fn Int32Value(value:int64) -> TypedValue { return new TypedValue { Kind:"int32", Integer:value, Boolean:false, Text:"", Data:Bytes.New(0) }; }
@@ -508,9 +532,10 @@ pub fn BytesValue(value:bytes) -> TypedValue {
     return new TypedValue { Kind:"bytes", Integer:0, Boolean:false, Text:"", Data:value.Slice(0,value.Len()) };
 }
 
-fn ValidBindingType(binding:BindingType) -> bool {
+fn ValidBindingType(dialect:string,binding:BindingType) -> bool {
     if (binding.Kind=="decimal") { return binding.Precision>=1 && binding.Precision<=65 && binding.Scale>=0 && binding.Scale<=38 && binding.Scale<=binding.Precision; }
     if (binding.Precision!=0 || binding.Scale!=0) { return false; }
+    if (PostgreSqlOnlyKind(binding.Kind)) { return dialect=="postgresql"; }
     return binding.Kind=="int16" || binding.Kind=="int32" || binding.Kind=="int64" || binding.Kind=="bool" || binding.Kind=="text" || binding.Kind=="bytes";
 }
 
@@ -538,6 +563,7 @@ fn ValidTypedDecimal(value:string,precision:int32,scale:int32) -> bool {
 fn ValidTypedValue(binding:BindingType,value:TypedValue,nullable:bool) -> bool {
     if (value.Kind=="null") { return nullable && value.Integer==0 && !value.Boolean && value.Text=="" && value.Data.Len()==0; }
     if (value.Kind!=binding.Kind) { return false; }
+    if (value.Kind=="uuid") { return value.Data.Len()==16 && value.Integer==0 && !value.Boolean && value.Text==""; }
     if (value.Kind=="bytes") { return value.Data.Len()<=65536 && value.Integer==0 && !value.Boolean && value.Text==""; }
     if (value.Data.Len()!=0) { return false; }
     if (value.Kind=="text") { return value.Integer==0 && !value.Boolean && value.Text.AsBytes().Len()<=65536 && !value.Text.Contains("\u{0000}"); }
@@ -547,12 +573,13 @@ fn ValidTypedValue(binding:BindingType,value:TypedValue,nullable:bool) -> bool {
     if (value.Boolean) { return false; }
     if (value.Kind=="int16") { return value.Integer>= -32768 && value.Integer<=32767; }
     if (value.Kind=="int32") { return value.Integer>= -2147483648 && value.Integer<=2147483647; }
+    if (value.Kind=="timestamp_without_time_zone" || value.Kind=="timestamp_with_time_zone") { return value.Integer>= -211813488000000000 && value.Integer<9223371331200000000; }
     return value.Kind=="int64";
 }
 
 fn TypedValueBytes(value:TypedValue) -> int64 {
     if (value.Kind=="null") { return 0; }
-    if (value.Kind=="bytes") { return value.Data.Len(); }
+    if (value.Kind=="bytes" || value.Kind=="uuid") { return value.Data.Len(); }
     if (value.Kind=="text" || value.Kind=="decimal") { return value.Text.AsBytes().Len(); }
     if (value.Kind=="bool") { return 1; }
     return 8;
@@ -562,11 +589,11 @@ fn TypedFailure(error:string) -> TypedStatement {
     return new TypedStatement { Ok:false, Dialect:"", Operation:"", Sql:"", Parameters:List.New(), Error:error };
 }
 
-fn ValidBindingSchema(entity:Entity,bindings:Map<string,BindingType>) -> bool {
+fn ValidBindingSchema(dialect:string,entity:Entity,bindings:Map<string,BindingType>) -> bool {
     if (bindings.Len()!=entity.Columns.Len()) { return false; }
     for i in 0..entity.Columns.Len() {
         const column=entity.Columns.Get(i);
-        if (!bindings.Has(column.Name) || !ValidBindingType(bindings.Get(column.Name))) { return false; }
+        if (!bindings.Has(column.Name) || !ValidBindingType(dialect,bindings.Get(column.Name))) { return false; }
     }
     return true;
 }
@@ -579,7 +606,7 @@ fn TypedColumnIndex(entity:Entity,name:string) -> int32 {
 fn PlanTyped(dialect:string,operation:string,entity:Entity,bindings:Map<string,BindingType>,values:Map<string,TypedValue>,key:TypedValue) -> TypedStatement {
     const metadata=ValidateBoundMetadata(dialect,entity);
     if (metadata!="") { return TypedFailure(metadata); }
-    if (!ValidBindingSchema(entity,bindings)) { return TypedFailure("invalid_binding_schema"); }
+    if (!ValidBindingSchema(dialect,entity,bindings)) { return TypedFailure("invalid_binding_schema"); }
     if (values.Len()>128) { return TypedFailure("typed_parameter_count"); }
     // Old SQL renderer accepts column-name sentinel strings only. Its ID
     // sentinel is the primary-key column name, never the supplied ID value.
