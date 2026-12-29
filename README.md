@@ -24,7 +24,7 @@ if (statement.Ok) {
 
 The descriptor rejects invalid or case-folded duplicate ASCII identifiers, unknown columns, empty inserts/updates, unspecified or composite primary keys for key operations, and primary-key mutation. Identifiers are at most 63 UTF-8 bytes (single table/column identifiers only; no qualified names). Up to 256 columns, 1 MiB per value, 4 MiB combined supplied map values, and 1 MiB key value are supported. No arbitrary raw WHERE clause is accepted by these new APIs.
 
-**Execution is not implemented by this module.** A driver must perform real parameter binding, preserving declared database types. Do not concatenate `Parameters` or replace placeholders manually. Current `wang-mysql` and the checked `wang-pg` source do not expose a verified prepared-statement API for this integration; SQLite integration and live database behavior are not tested here. The existing `Session`/`ExecMigration` are offline logs, not database transactions. The add-only migration planner and legacy literal/DDL helpers still assume trusted metadata/SQL; they are outside the new binding contract.
+**Execution is not implemented by this module.** A driver must perform real parameter binding, preserving declared database types. Do not concatenate `Parameters` or replace placeholders manually. The current checked `wang-mysql` and `wang-pg` sources now expose bounded prepared/binary parameter APIs. The standalone typed fixture below verifies codec compatibility, not an executing ORM adapter, SQLite integration or ORM live database behavior. The existing `Session`/`ExecMigration` are offline logs, not database transactions. The add-only migration planner and legacy literal/DDL helpers still assume trusted metadata/SQL; they are outside the new binding contract.
 
 ## Verification
 
@@ -36,3 +36,60 @@ compiler passed strict VM/native targeted suites 9/9 each. This receipt
 does not add production transport, TLS or cross-platform guarantees.
 
 Strict ownership follow-up: prefer Entity.AppendColumn for direct owner mutation with no snapshot allocation. Legacy AddColumn still appends to its input and returns a detached metadata snapshot rather than a borrowed alias (mutations to the returned entity no longer affect the original). Migration lookup uses indexes, session owns log writes, and parameterized builders return their own local parameter lists. Strict package and producer/consumer check, 9 original plus one isolation VM test and 10 native tests pass. No driver I/O.
+
+## Typed CRUD descriptors
+
+Use `BuildTypedInsert`, `BuildTypedUpdate`, `BuildTypedFindByPk`, or
+`BuildTypedDelete` with a trusted `Entity`, a complete exact
+`Map<string,BindingType>` (one entry per declared column) and typed values.
+The schema is explicit: use `TypeInt16/Int32/Int64`, `TypeBoolean`, `TypeText`,
+`TypeBytes`, or `TypeDecimal(precision,scale)`; use the paired `Int16/32/64Value`,
+`BooleanValue`, `TextValue`, `BytesValue`, `DecimalValue`, `NullValue`.
+`Column.SqlType` remains trusted DDL text, not inferred or introspected
+server schema; ensure binding types agree with the real database schema.
+
+```wang
+const player=NewEntity("players");
+player.AppendColumn("id","BIGINT",true,true,"");
+player.AppendColumn("gold","DECIMAL(9,2)",false,true,"");
+const schema:Map<string,BindingType> = Map.New();
+schema.Set("id",TypeInt64()); schema.Set("gold",TypeDecimal(9,2));
+const values:Map<string,TypedValue> = Map.New();
+values.Set("gold",DecimalValue("123.40"));
+const plan=BuildTypedUpdate("postgresql",player,schema,Int64Value(7),values);
+Assert(plan.Ok); // UPDATE "players" SET "gold" = $1 WHERE "id" = $2;
+```
+
+The existing bound renderer is the single SQL shape source: it receives
+only column-name ordering sentinels, never typed data. Parameter order is
+entity column order, followed by the primary key for update, with exact
+`TypedParameter.Column`, declared `Kind`, `IsNull`, `Precision`/`Scale` and
+independent raw `Data`. Values never enter SQL. Null is distinct from empty
+text/bytes, and prohibited for declared NotNull or primary-key columns.
+Omitted insert columns remain omitted for database defaults/generated keys;
+there is no actual DDL introspection. Int16/32 range is checked, all signed
+Int64 values are exact, text is UTF-8 with no embedded NUL (use bytes), and
+decimal text has fixed declared scale, precision 1–65, scale 0–38, no
+plus/exponent/leading zeros/negative zero/rounding/float coercion.
+
+Limits: existing safe single identifiers ≤63 bytes and ≤256 columns, max
+128 parameters, each raw bytes/text ≤64 KiB, combined typed payload ≤512 KiB
+(conservative scalar accounting). Validation precedes output allocation;
+rejected plans have empty SQL/parameters and generic error. Inputs already
+exist in caller memory and must not be mutated concurrently. Bytes are
+detached snapshots. The ordinary string `BuildBound*` APIs remain unchanged.
+
+Exact Wang 1.0.10 macOS arm64 compiler SHA-256
+`35f2e625b11b2976bb646ea1b2ea1d656bec898b7ce970b9dbd0c335d49573df`: strict
+package and typed consumer, typed VM/native 4/4 each; existing reused bound
+SQL cases VM/native 2/2 each. Independent Python packet verification of an
+actual typed-to-wire fixture under VM and native using exact locally
+committed PG `01ce1b73e797532e48ce15353433acaa2a960e63` and MySQL
+`524e6747a36e1c392fc0066e123ed58b98345938` (reviewed pins in `integration/CheckDriverShape.py`) checks PG
+Parse OIDs/binary Bind and MySQL COM_STMT_EXECUTE types/null bitmap/raw typed
+bytes. MySQL fixture widens Int16/Int32 exactly to signed 64-bit. It opens
+no connection and does not execute SQL. Run
+`WANG_GATE_COMPILER=wang python3 -B integration/CheckDriverShape.py` with
+existing reviewed driver checkouts; no fetch, dependency change or user DB.
+No executing ORM adapter, transaction, real DB, SQLite wire, platform or
+performance acceptance in this stage.

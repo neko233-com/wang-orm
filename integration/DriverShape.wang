@@ -1,0 +1,47 @@
+// This is a fixture mapping only, not a published executing driver adapter.
+import "Orm.wang" as orm;
+import "Pg.wang" as pg;
+import "Mysql.wang" as mysql;
+
+fn PgOid(kind:string) -> int32 {
+    if (kind=="int16") { return 21; } if (kind=="int32") { return 23; } if (kind=="int64") { return 20; }
+    if (kind=="bool") { return 16; } if (kind=="text") { return 25; } if (kind=="bytes") { return 17; }
+    AssertEq(kind,"decimal"); return 1700;
+}
+fn PgParam(p:orm.TypedParameter) -> pg.BinaryParameter {
+    if (p.IsNull) { return pg.BinaryNullParameter(PgOid(p.Kind)); }
+    if (p.Kind=="int16") { return pg.Int16Parameter(p.Integer); }
+    if (p.Kind=="int32") { return pg.Int32Parameter(p.Integer); }
+    if (p.Kind=="int64") { return pg.Int64Parameter(p.Integer); }
+    if (p.Kind=="bool") { return pg.BoolParameter(p.Boolean); }
+    if (p.Kind=="text") { return pg.BinaryTextParameter(p.Text); }
+    if (p.Kind=="bytes") { return pg.BytesParameter(p.Data); }
+    AssertEq(p.Kind,"decimal"); return pg.NumericParameter(p.Text);
+}
+fn MysqlParam(p:orm.TypedParameter) -> mysql.PreparedParameter {
+    if (p.IsNull) { return mysql.NullParameter(); }
+    if (p.Kind=="int16" || p.Kind=="int32" || p.Kind=="int64") { return mysql.Int64Parameter(p.Integer); }
+    if (p.Kind=="bool") { return mysql.BoolParameter(p.Boolean); }
+    if (p.Kind=="text") { return mysql.TextParameter(p.Text); }
+    if (p.Kind=="bytes") { return mysql.BytesParameter(p.Data); }
+    AssertEq(p.Kind,"decimal"); return mysql.DecimalParameter(p.Text,p.Precision,p.Scale);
+}
+fn main() {
+    const e=orm.NewEntity("matches"); const types:Map<string,orm.BindingType> = Map.New(); const values:Map<string,orm.TypedValue> = Map.New();
+    e.AppendColumn("id","BIGINT",true,true,""); types.Set("id",orm.TypeInt64()); values.Set("id",orm.Int64Value(-7));
+    e.AppendColumn("rank","SMALLINT",false,false,""); types.Set("rank",orm.TypeInt16()); values.Set("rank",orm.Int16Value(-32768));
+    e.AppendColumn("score","INT",false,false,""); types.Set("score",orm.TypeInt32()); values.Set("score",orm.Int32Value(-2147483648));
+    e.AppendColumn("won","BOOLEAN",false,false,""); types.Set("won",orm.TypeBoolean()); values.Set("won",orm.BooleanValue(true));
+    e.AppendColumn("name","TEXT",false,false,""); types.Set("name",orm.TypeText()); values.Set("name",orm.TextValue("茶'--"));
+    e.AppendColumn("payload","BLOB",false,false,""); types.Set("payload",orm.TypeBytes()); values.Set("payload",orm.BytesValue(Crypto.HexDecodeBytes("00ff78")));
+    e.AppendColumn("price","DECIMAL(5,2)",false,false,""); types.Set("price",orm.TypeDecimal(5,2)); values.Set("price",orm.DecimalValue("-123.40"));
+    e.AppendColumn("note","TEXT",false,false,""); types.Set("note",orm.TypeText()); values.Set("note",orm.NullValue());
+    const pgPlan=orm.BuildTypedInsert("postgresql",e,types,values); Assert(pgPlan.Ok);
+    const myPlan=orm.BuildTypedInsert("mysql",e,types,values); Assert(myPlan.Ok);
+    const pgParams:List<pg.BinaryParameter> = List.New(); const myParams:List<mysql.PreparedParameter> = List.New();
+    for i in 0..pgPlan.Parameters.Len() { pgParams.Push(PgParam(pgPlan.Parameters.Get(i))); myParams.Push(MysqlParam(myPlan.Parameters.Get(i))); }
+    const pgFrames=pg.ExtendedBinaryQuery(pgPlan.Sql,pgParams); Assert(pgFrames.Ok);
+    const payload=mysql.BuildPreparedExecute(42,myParams); Assert(payload.Ok);
+    Io.Println("PG_PARSE="+pgFrames.Parse); Io.Println("PG_BIND="+pgFrames.Bind);
+    Io.Println("MY_SQL="+myPlan.Sql); Io.Println("MY_EXEC="+payload.Hex);
+}

@@ -453,3 +453,186 @@ pub fn BuildBoundDelete(dialect: string, entity: Entity, id: string) -> BoundSta
     parameters.Push(id);
     return new BoundStatement { Ok: true, Sql: "DELETE FROM " + QuotedIdentifier(dialect, entity.Table) + " WHERE " + QuotedIdentifier(dialect, key) + " = " + Placeholder(dialect, 1) + ";", Parameters: parameters, Error: "" };
 }
+
+// Typed, detached descriptors for an explicitly declared binding schema.
+// SQL shape is rendered only by the existing bound CRUD functions; column
+// names (never actual typed values) are their ordering sentinels.
+pub class BindingType {
+    Kind: string;
+    Precision: int32;
+    Scale: int32;
+}
+pub class TypedValue {
+    Kind: string;
+    Integer: int64;
+    Boolean: bool;
+    Text: string;
+    Data: bytes;
+}
+pub class TypedParameter {
+    Column: string;
+    Kind: string;
+    IsNull: bool;
+    Integer: int64;
+    Boolean: bool;
+    Text: string;
+    Data: bytes;
+    Precision: int32;
+    Scale: int32;
+}
+pub class TypedStatement {
+    Ok: bool;
+    Dialect: string;
+    Operation: string;
+    Sql: string;
+    Parameters: List<TypedParameter>;
+    Error: string;
+}
+
+pub fn TypeInt16() -> BindingType { return new BindingType { Kind:"int16", Precision:0, Scale:0 }; }
+pub fn TypeInt32() -> BindingType { return new BindingType { Kind:"int32", Precision:0, Scale:0 }; }
+pub fn TypeInt64() -> BindingType { return new BindingType { Kind:"int64", Precision:0, Scale:0 }; }
+pub fn TypeBoolean() -> BindingType { return new BindingType { Kind:"bool", Precision:0, Scale:0 }; }
+pub fn TypeText() -> BindingType { return new BindingType { Kind:"text", Precision:0, Scale:0 }; }
+pub fn TypeBytes() -> BindingType { return new BindingType { Kind:"bytes", Precision:0, Scale:0 }; }
+pub fn TypeDecimal(precision:int32,scale:int32) -> BindingType { return new BindingType { Kind:"decimal", Precision:precision, Scale:scale }; }
+pub fn Int16Value(value:int64) -> TypedValue { return new TypedValue { Kind:"int16", Integer:value, Boolean:false, Text:"", Data:Bytes.New(0) }; }
+pub fn Int32Value(value:int64) -> TypedValue { return new TypedValue { Kind:"int32", Integer:value, Boolean:false, Text:"", Data:Bytes.New(0) }; }
+pub fn Int64Value(value:int64) -> TypedValue { return new TypedValue { Kind:"int64", Integer:value, Boolean:false, Text:"", Data:Bytes.New(0) }; }
+pub fn BooleanValue(value:bool) -> TypedValue { return new TypedValue { Kind:"bool", Integer:0, Boolean:value, Text:"", Data:Bytes.New(0) }; }
+pub fn TextValue(value:string) -> TypedValue { return new TypedValue { Kind:"text", Integer:0, Boolean:false, Text:value, Data:Bytes.New(0) }; }
+pub fn DecimalValue(value:string) -> TypedValue { return new TypedValue { Kind:"decimal", Integer:0, Boolean:false, Text:value, Data:Bytes.New(0) }; }
+pub fn NullValue() -> TypedValue { return new TypedValue { Kind:"null", Integer:0, Boolean:false, Text:"", Data:Bytes.New(0) }; }
+pub fn BytesValue(value:bytes) -> TypedValue {
+    if (value.Len()>65536) { return new TypedValue { Kind:"invalid", Integer:0, Boolean:false, Text:"", Data:Bytes.New(0) }; }
+    return new TypedValue { Kind:"bytes", Integer:0, Boolean:false, Text:"", Data:value.Slice(0,value.Len()) };
+}
+
+fn ValidBindingType(binding:BindingType) -> bool {
+    if (binding.Kind=="decimal") { return binding.Precision>=1 && binding.Precision<=65 && binding.Scale>=0 && binding.Scale<=38 && binding.Scale<=binding.Precision; }
+    if (binding.Precision!=0 || binding.Scale!=0) { return false; }
+    return binding.Kind=="int16" || binding.Kind=="int32" || binding.Kind=="int64" || binding.Kind=="bool" || binding.Kind=="text" || binding.Kind=="bytes";
+}
+
+// Canonical decimal text, exact fixed declared scale, no floating conversion,
+// plus, exponent, rounding or leading zeros (including DECIMAL(M,M)).
+fn ValidTypedDecimal(value:string,precision:int32,scale:int32) -> bool {
+    const data=value.AsBytes();
+    if (data.Len()<1 || data.Len()>67) { return false; }
+    var start:int32=0;
+    if (data[0]==45) { start=1; }
+    var cursor=start;
+    while (cursor<data.Len() && data[cursor]>=48 && data[cursor]<=57) { cursor+=1; }
+    const integer=cursor-start;
+    if (integer<1 || (integer>1 && data[start]==48)) { return false; }
+    if (integer>precision-scale && !(precision==scale && integer==1 && data[start]==48)) { return false; }
+    var nonzero=false;
+    for i in start..cursor { if (data[i]!=48) { nonzero=true; } }
+    if (scale==0) { return cursor==data.Len() && (start==0 || nonzero); }
+    if (cursor>=data.Len() || data[cursor]!=46 || data.Len()-cursor-1!=scale) { return false; }
+    cursor+=1;
+    while (cursor<data.Len()) { if (data[cursor]<48 || data[cursor]>57) { return false; } if (data[cursor]!=48) { nonzero=true; } cursor+=1; }
+    return start==0 || nonzero;
+}
+
+fn ValidTypedValue(binding:BindingType,value:TypedValue,nullable:bool) -> bool {
+    if (value.Kind=="null") { return nullable && value.Integer==0 && !value.Boolean && value.Text=="" && value.Data.Len()==0; }
+    if (value.Kind!=binding.Kind) { return false; }
+    if (value.Kind=="bytes") { return value.Data.Len()<=65536 && value.Integer==0 && !value.Boolean && value.Text==""; }
+    if (value.Data.Len()!=0) { return false; }
+    if (value.Kind=="text") { return value.Integer==0 && !value.Boolean && value.Text.AsBytes().Len()<=65536 && !value.Text.Contains("\u{0000}"); }
+    if (value.Kind=="decimal") { return value.Integer==0 && !value.Boolean && ValidTypedDecimal(value.Text,binding.Precision,binding.Scale); }
+    if (value.Text!="") { return false; }
+    if (value.Kind=="bool") { return value.Integer==0; }
+    if (value.Boolean) { return false; }
+    if (value.Kind=="int16") { return value.Integer>= -32768 && value.Integer<=32767; }
+    if (value.Kind=="int32") { return value.Integer>= -2147483648 && value.Integer<=2147483647; }
+    return value.Kind=="int64";
+}
+
+fn TypedValueBytes(value:TypedValue) -> int64 {
+    if (value.Kind=="null") { return 0; }
+    if (value.Kind=="bytes") { return value.Data.Len(); }
+    if (value.Kind=="text" || value.Kind=="decimal") { return value.Text.AsBytes().Len(); }
+    if (value.Kind=="bool") { return 1; }
+    return 8;
+}
+
+fn TypedFailure(error:string) -> TypedStatement {
+    return new TypedStatement { Ok:false, Dialect:"", Operation:"", Sql:"", Parameters:List.New(), Error:error };
+}
+
+fn ValidBindingSchema(entity:Entity,bindings:Map<string,BindingType>) -> bool {
+    if (bindings.Len()!=entity.Columns.Len()) { return false; }
+    for i in 0..entity.Columns.Len() {
+        const column=entity.Columns.Get(i);
+        if (!bindings.Has(column.Name) || !ValidBindingType(bindings.Get(column.Name))) { return false; }
+    }
+    return true;
+}
+
+fn TypedColumnIndex(entity:Entity,name:string) -> int32 {
+    for i in 0..entity.Columns.Len() { if (entity.Columns.Get(i).Name==name) { return i; } }
+    return -1;
+}
+
+fn PlanTyped(dialect:string,operation:string,entity:Entity,bindings:Map<string,BindingType>,values:Map<string,TypedValue>,key:TypedValue) -> TypedStatement {
+    const metadata=ValidateBoundMetadata(dialect,entity);
+    if (metadata!="") { return TypedFailure(metadata); }
+    if (!ValidBindingSchema(entity,bindings)) { return TypedFailure("invalid_binding_schema"); }
+    if (values.Len()>128) { return TypedFailure("typed_parameter_count"); }
+    // Old SQL renderer accepts column-name sentinel strings only. Its ID
+    // sentinel is the primary-key column name, never the supplied ID value.
+    const selected:Map<string,string> = Map.New();
+    const names=values.Keys();
+    for i in 0..names.Len() { selected.Set(names.Get(i),names.Get(i)); }
+    const primary=SinglePrimaryKey(entity);
+    var shape=BoundFailure("invalid typed operation");
+    if (operation=="insert") { shape=BuildBoundInsert(dialect,entity,selected); }
+    else if (operation=="update") { shape=BuildBoundUpdate(dialect,entity,primary,selected); }
+    else if (operation=="find") { shape=BuildBoundFindByPk(dialect,entity,primary); }
+    else if (operation=="delete") { shape=BuildBoundDelete(dialect,entity,primary); }
+    if (!shape.Ok) { return TypedFailure(shape.Error); }
+    if (shape.Parameters.Len()>128) { return TypedFailure("typed_parameter_count"); }
+    var total:int64=0;
+    // Validate all inputs before allocating a detached output parameter list.
+    for i in 0..shape.Parameters.Len() {
+        const name=shape.Parameters.Get(i);
+        const index=TypedColumnIndex(entity,name);
+        if (index<0) { return TypedFailure("invalid_binding_column"); }
+        const column=entity.Columns.Get(index);
+        const binding=bindings.Get(name);
+        var value=key;
+        if (operation=="insert" || name!=primary) {
+            if (!values.Has(name)) { return TypedFailure("missing_binding_value"); }
+            value=values.Get(name);
+        }
+        if (!ValidTypedValue(binding,value,!column.NotNull && !column.PrimaryKey)) { return TypedFailure("invalid_typed_value"); }
+        total+=TypedValueBytes(value);
+        if (total>524288) { return TypedFailure("typed_parameter_budget"); }
+    }
+    const parameters:List<TypedParameter> = List.New();
+    for i in 0..shape.Parameters.Len() {
+        const name=shape.Parameters.Get(i);
+        const binding=bindings.Get(name);
+        var value=key;
+        if (operation=="insert" || name!=primary) { value=values.Get(name); }
+        parameters.Push(new TypedParameter { Column:name, Kind:binding.Kind, IsNull:value.Kind=="null", Integer:value.Integer, Boolean:value.Boolean, Text:value.Text, Data:value.Data.Slice(0,value.Data.Len()), Precision:binding.Precision, Scale:binding.Scale });
+    }
+    return new TypedStatement { Ok:true, Dialect:dialect, Operation:operation, Sql:shape.Sql, Parameters:parameters, Error:"" };
+}
+
+pub fn BuildTypedInsert(dialect:string,entity:Entity,bindings:Map<string,BindingType>,values:Map<string,TypedValue>) -> TypedStatement {
+    return PlanTyped(dialect,"insert",entity,bindings,values,NullValue());
+}
+pub fn BuildTypedUpdate(dialect:string,entity:Entity,bindings:Map<string,BindingType>,key:TypedValue,values:Map<string,TypedValue>) -> TypedStatement {
+    return PlanTyped(dialect,"update",entity,bindings,values,key);
+}
+pub fn BuildTypedFindByPk(dialect:string,entity:Entity,bindings:Map<string,BindingType>,key:TypedValue) -> TypedStatement {
+    const values:Map<string,TypedValue> = Map.New();
+    return PlanTyped(dialect,"find",entity,bindings,values,key);
+}
+pub fn BuildTypedDelete(dialect:string,entity:Entity,bindings:Map<string,BindingType>,key:TypedValue) -> TypedStatement {
+    const values:Map<string,TypedValue> = Map.New();
+    return PlanTyped(dialect,"delete",entity,bindings,values,key);
+}

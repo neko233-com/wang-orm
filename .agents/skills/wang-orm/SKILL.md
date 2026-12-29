@@ -17,14 +17,14 @@ Use the exact package API, not a guessed standard-library equivalent.
 
 ## Choose the API
 
-`NewEntity`, `AppendColumn`, `PlanAddOnly`, `BuildBoundInsert`, `BuildBoundUpdate`, `BuildBoundDelete`
+`NewEntity`, `AppendColumn`, `PlanAddOnly`, `BuildBoundInsert`, `BuildBoundUpdate`, `BuildBoundDelete`, `BuildTypedInsert`, `BuildTypedUpdate`, `BuildTypedFindByPk`, `BuildTypedDelete`
 
 - AppendColumn mutates owned metadata efficiently. Legacy AddColumn returns an independent snapshot.
-- Pass bound SQL and parameter list separately to a real driver; no value interpolation for untrusted data.
+- Pass bound SQL and parameter list separately to a real driver; no value interpolation for untrusted data. Typed planners use explicit complete column binding schema, exact type/null/decimal/raw bytes and detached parameters; check Ok before dispatch. Existing PG/MySQL codecs have an independent exact wire-byte fixture: WANG_GATE_COMPILER=wang python3 -B integration/CheckDriverShape.py. It does not execute SQL.
 
 ## Boundaries
 
-- No actual DB transaction driver or relational mapping. Legacy literal CRUD only for trusted values.
+- No executing ORM adapter or actual DB transaction driver/relational mapping. Legacy literal CRUD only for trusted values.
 
 ## Local validation
 
