@@ -129,3 +129,14 @@ PG synthetic wire4/4 each; unchanged MySQL adapter3/3 each. No live
 MySQL/remote TLS or full ORM/platform production claim.
 
 Generated [API reference](docs/Api.md): checked signatures and explicitly scoped bilingual behavior.
+
+### MySQL typed ORM actual disposable database
+
+The MySQL adapter now verifies returned schema/name/width/decimal precision/
+scale/nullability and BOOLEAN0/1, preserves raw/text/NULL distinction,
+and rejects unexpected multi-row DML affected counts with fail-close/no
+automatic replay. Actual cached disposable MariaDB11.8.10 Mac VM/native
+typed CRUD/rollback, independent SQL exact two rows (DECIMAL65,38,
+UTF8, raw BLOB/empty/NULL, signed widths) and actual schema/boolean/multiple
+affected drift rejected. Current exact driver794936c; see [child evidence](mysql/README.md).
+No PG temporal coercion, user DB, TLS adapter or remote production proof.

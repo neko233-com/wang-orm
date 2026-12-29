@@ -23,3 +23,46 @@ lock `ca39ea0c85481462b7e54a4cb7682ff4dac6b03ccedbe050979765d3f78b8e1a`,
 Git disabled, nested list3 and strict VM/native3/3, unchanged lock.
 PostgreSQL-specific schema types are rejected by this adapter; no MySQL
 temporal support or live MySQL ORM acceptance.
+
+## Current exact typed result schema and actual disposable MariaDB
+
+Current driver source `794936c61e7c1a569bf3a226e9af54ad4202200d`; the
+older driver pin applies only to historical synthetic receipts. Current
+FindByPk validates actual ordered column names, exact signed integer widths
+(SMALLINT/INT/BIGINT), BOOLEAN's signed TINYINT(1) metadata and integer
+0/1 values, text vs raw bytes, exact signed DECIMAL precision/scale,
+declared nullable/NOT NULL and PK constraints, and text/raw result
+≤65536 bytes. A zero-row result still requires exact metadata. Mismatch
+closes, returns unknown outcome/no partial results. Explicit result
+bounds; DML single-key affected0/1 (INSERT exactly1) otherwise fail-close
+and retain observed affected count. This is not automatic rollback or
+replay after an already attempted statement. MySQL/SQLite reject PG-only
+timestamp/UUID schema even if unused/null.
+
+Actual independent cached MariaDB11.8.10 ARM64 Kiri local synthetic
+native-password at 384MiB/1CPU, Mac VM/native both: exact typed
+INSERT/UPDATE/FIND/DELETE rollback, signed minima, BOOLEAN0/1,
+DECIMAL65,38 no float, quote/semicolon+UTF8 safely bound, raw BLOB NUL and
+nonUTF8, NULL and empty text/bytes distinct. Invalid local input and
+PG-only schema refuse predispatch; actual wrong result schema, actual
+BOOLEAN=2 and actual nonunique key affecting2 fail-close with explicit
+unknown/affected receipt, no auto replay. Independent mariadb SQL verified
+two committed exact rows plus zero remaining drift fixture rows; only
+disposable container/scratch removed.
+
+Strict6 modules/296 functions/44 structs actual consumer; focused
+synthetic current MySQL4/4 and adjacent PG4/4 each VM/native (not full
+regression). Compiler Wang1.0.10
+`d96b52521219155ef07e0081250776515ac77ad1e186493973f2aef539a770c6`.
+Run `integration/RunMysqlTypedCrud.sh` from parent only with already
+cached disposable MariaDB and Kiri headroom. No user's database, remote
+TLS/Oracle auth, other platforms or general transaction guarantee.
+Fresh public current child/root installed test receipt follows.
+
+当前 MySQL 适配器对实际有序列名、精确有符号宽度、BOOLEAN
+TINYINT(1) 和0/1结果、text/bytes、DECIMAL精度/scale、空值约束
+及每列64KiB进行严格验证，空行结果仍验证元数据。单主键 DML
+影响0/1（插入精确1），异常关闭保留实际数，未知不自动重放。
+实际独立 MariaDB11.8.10 Mac VM/native 插入/更新/查询/删除回滚
+及错误类型、布尔2、多影响行均通过；独立 SQL 精确观察两行及
+漂移模拟零剩余。仅自有测试资源，无真实远程/生产全平台承诺。

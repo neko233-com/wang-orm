@@ -22,7 +22,7 @@ class FixtureTransport implements mysql.BoundedTransport {
 fn Wire(seq:int32,body:string) -> string { const b=Bytes.New(4); const n=body.Len()/2; b[0]=n%256; b[1]=n/256%256; b[2]=n/65536; b[3]=seq; return Crypto.HexEncode(b)+body; }
 fn Field(value:string) -> string { const b=Bytes.New(1); b[0]=value.AsBytes().Len(); return Crypto.HexEncode(b)+Crypto.HexEncode(value); }
 fn ColumnWire() -> string {
-    const fixed=Bytes.New(12); fixed[0]=63; fixed[6]=8;
+    const fixed=Bytes.New(12); fixed[0]=63; fixed[6]=8; fixed[7]=1;
     return Field("def")+Field("fixture")+Field("matches")+Field("matches")+Field("id")+Field("id")+"0c"+Crypto.HexEncode(fixed);
 }
 fn Entity() -> orm.Entity { const e=orm.NewEntity("matches"); e.AppendColumn("id","BIGINT",true,true,""); return e; }
@@ -79,4 +79,28 @@ fn TypedMysqlAdapterUpdateBindsKeyLast() {
     const parameters:List<mysql.PreparedParameter> = List.New(); parameters.Push(mysql.Int64Parameter(-9)); parameters.Push(mysql.Int64Parameter(7));
     AssertEq(pipe.Prepare,"16"+Crypto.HexEncode("UPDATE `matches` SET `score` = ? WHERE `id` = ?;"));
     AssertEq(pipe.Execute,mysql.BuildPreparedExecute(1,parameters).Hex); AssertEq(pipe.Executes,1); AssertEq(pipe.StatementCloses,1);
+}
+
+@Test
+fn TypedMysqlAdapterRejectsSchemaDriftAndMultiAffected(){
+    const e=Entity();const schema=Schema();
+    const good=ColumnWire();
+    for mode in [0,1,2,3]{
+        var column=good;
+        if(mode==0){const raw=Crypto.HexDecodeBytes(good);raw[raw.Len()-5]=0;column=Crypto.HexEncode(raw);} // result metadata nullable rather than declared PK
+        if(mode==1){const raw=Crypto.HexDecodeBytes(good);raw[raw.Len()-5]=33;column=Crypto.HexEncode(raw);} // unsigned
+        if(mode==2){column=good.Replace("026964026964","027878027878");} // wrong name
+        const prepare=Wire(1,"000100000001000100000000")+Wire(2,good)+Wire(3,"fe00000200")+Wire(4,column)+Wire(5,"fe00000200");
+        var query=Wire(1,"01")+Wire(2,column)+Wire(3,"fe00000200")+Wire(4,"00000700000000000000")+Wire(5,"fe00000200");
+        if(mode==3){query=Wire(1,"01")+Wire(2,column)+Wire(3,"fe00000200")+Wire(4,"0004")+Wire(5,"fe00000200");} // actual SQL NULL in nonnull key
+        const pipe=new FixtureTransport{Input:Crypto.HexDecodeBytes(prepare+query),Offset:0,Prepares:0,Executes:0,StatementCloses:0,Prepare:"",Execute:"",Closed:false};
+        const session=new mysql.BoundedSession{Transport:pipe,Connected:true,State:"idle",Error:"",TimeoutMs:1000,Limit:4096,Remaining:4096,DeadlineUs:0};
+        const found=adapter.FindByPk(session,e,schema,orm.Int64Value(7));
+        Assert(!found.Ok&&found.UnknownOutcome&&!session.Connected&&pipe.Closed&&found.Rows.Len()==0);AssertEq(pipe.Executes,1);
+        if(mode==3){AssertEq(found.Error,"orm_unexpected_result_value");}else{AssertEq(found.Error,"orm_unexpected_result_type");}
+    }
+    const dml=Wire(1,"000100000000000100000000")+Wire(2,good)+Wire(3,"fe00000200")+Wire(1,"00020002000000");
+    const pipe=new FixtureTransport{Input:Crypto.HexDecodeBytes(dml),Offset:0,Prepares:0,Executes:0,StatementCloses:0,Prepare:"",Execute:"",Closed:false};
+    const session=new mysql.BoundedSession{Transport:pipe,Connected:true,State:"idle",Error:"",TimeoutMs:1000,Limit:4096,Remaining:4096,DeadlineUs:0};
+    const result=adapter.Delete(session,e,schema,orm.Int64Value(7));Assert(!result.Ok&&result.UnknownOutcome&&!session.Connected);AssertEq(result.Affected,2);AssertEq(result.Error,"orm_unexpected_affected_rows");AssertEq(pipe.Executes,1);
 }

@@ -12,3 +12,6 @@ description: "Use opt-in bounded typed ORM CRUD on an owned wang-mysql session, 
 - Exact cold application lock SHA-256 `89b658117103c5e7998848cfe92b53df7dae496a5790bb9a46b3563b6f3f9aea` with Git transport disabled. No user cache or database changed.
 
 - For actual cold installed test CLI on compiler with TestFile support, `WANG_GATE_COMPILER=wang bash integration/RunInstalledAdapterTest.sh 9d2da5374b0fdc409d0eb9b0e285247a8ea58494`. This remains synthetic protocol behavior; no live DB.
+
+- Current driver exact `794936c61e7c1a569bf3a226e9af54ad4202200d`; prior pins historical. FindByPk strictly validates ordered name, signed int16/32/64, BOOLEAN TINYINT(1) 0/1, text/raw, signed DECIMAL precision/scale, nullability, bounded per-cell bytes. Mismatch closes unknown/no partial even empty result metadata. DML affected0/1 (INSERT exactly1), anomalous multiple actual affected count retained/closed/no replay.
+- Actual disposable MariaDB11.8.10 Mac VM/native CRUD/rollback, raw BLOB/Decimal65,38/UTF8/NULL, independent SQL exact two rows, actual schema/boolean/multiple-affected drift refused; strict6/296/44, synthetic MySQL4/4 and PG4/4 each. Use integration/RunMysqlTypedCrud.sh only cached disposable Kiri. No remote/TLS/live Oracle/PG temporal coercion. Current cold public exact receipt separate.

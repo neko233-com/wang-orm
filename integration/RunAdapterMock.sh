@@ -12,7 +12,7 @@ for driver in wang-pg wang-mysql; do
   test "$(git -C "$workspace/$driver" remote get-url origin)" = "https://github.com/neko233-com/$driver.git"
 done
 git -C "$workspace/wang-pg" show 1e58cdfd97db51c6b47eac2785d0862d9c297c1d:src/lib.wang > "$base/Pg.wang"
-git -C "$workspace/wang-mysql" show 524e6747a36e1c392fc0066e123ed58b98345938:src/lib.wang > "$base/Mysql.wang"
+git -C "$workspace/wang-mysql" show 794936c61e7c1a569bf3a226e9af54ad4202200d:src/lib.wang > "$base/Mysql.wang"
 sed -e 's/^import orm;/import "Orm.wang" as orm;/' -e 's/^import pg;/import "Pg.wang" as pg;/' postgresql/src/Lib.wang > "$base/PgOrm.wang"
 sed -e 's/^import orm;/import "Orm.wang" as orm;/' -e 's/^import mysql;/import "Mysql.wang" as mysql;/' mysql/src/Lib.wang > "$base/MyOrm.wang"
 sed -e 's/^import orm;/import "Orm.wang" as orm;/' -e 's/^import pg;/import "Pg.wang" as pg;/' -e 's@"../src/Lib.wang"@"PgOrm.wang"@' postgresql/tests/Adapter.test.wang > "$base/PgAdapter.test.wang"

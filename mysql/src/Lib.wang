@@ -24,7 +24,12 @@ fn executePlan(session:mysql.BoundedSession,plan:orm.TypedStatement) -> mysql.Bo
     const parameters=lower(plan);
     // ExecPrepared validates exact encoded params and bounded owner state
     // before preparing; its result and unknown-outcome policy remain intact.
-    return session.ExecPrepared(plan.Sql,parameters);
+    const result=session.ExecPrepared(plan.Sql,parameters);
+    if(result.Ok && (result.Affected<0 || result.Affected>1 || (plan.Operation=="insert"&&result.Affected!=1))){
+        session.Close();
+        return new mysql.BoundedDmlResult{Ok:false,UnknownOutcome:true,Affected:result.Affected,ServerErrorCode:0,Error:"orm_unexpected_affected_rows"};
+    }
+    return result;
 }
 // @api Execute typed INSERT using the bounded session without retry. | 使用有界会话执行强类型插入，不自动重试。
 pub fn Insert(session:mysql.BoundedSession,entity:orm.Entity,schema:Map<string,orm.BindingType>,values:Map<string,orm.TypedValue>) -> mysql.BoundedDmlResult { return executePlan(session,orm.BuildTypedInsert("mysql",entity,schema,values)); }
@@ -32,12 +37,40 @@ pub fn Insert(session:mysql.BoundedSession,entity:orm.Entity,schema:Map<string,o
 pub fn Update(session:mysql.BoundedSession,entity:orm.Entity,schema:Map<string,orm.BindingType>,key:orm.TypedValue,values:Map<string,orm.TypedValue>) -> mysql.BoundedDmlResult { return executePlan(session,orm.BuildTypedUpdate("mysql",entity,schema,key,values)); }
 // @api Execute typed DELETE by primary key. | 按主键执行强类型删除。
 pub fn Delete(session:mysql.BoundedSession,entity:orm.Entity,schema:Map<string,orm.BindingType>,key:orm.TypedValue) -> mysql.BoundedDmlResult { return executePlan(session,orm.BuildTypedDelete("mysql",entity,schema,key)); }
+// Match exact observed result schema; no silent unsigned/width/decimal or
+// nullability coercion. MySQL BOOLEAN is TINYINT(1), typed result remains 0/1.
+fn matchesColumn(column:orm.Column,binding:orm.BindingType,actual:mysql.PreparedColumn)->bool{
+    if(actual.Name!=column.Name||((actual.Flags%2==1)!=(column.NotNull||column.PrimaryKey))){return false;}
+    if(binding.Kind=="int16"){return actual.Kind=="int64"&&actual.TypeCode==2&&!actual.Unsigned;}
+    if(binding.Kind=="int32"){return actual.Kind=="int64"&&actual.TypeCode==3&&!actual.Unsigned;}
+    if(binding.Kind=="int64"){return actual.Kind=="int64"&&actual.TypeCode==8&&!actual.Unsigned;}
+    if(binding.Kind=="bool"){return actual.Kind=="int64"&&actual.TypeCode==1&&actual.ColumnLength==1&&!actual.Unsigned;}
+    if(binding.Kind=="text"){return actual.Kind=="string";}
+    if(binding.Kind=="bytes"){return actual.Kind=="bytes";}
+    if(binding.Kind=="decimal"){return actual.Kind=="decimal"&&!actual.Unsigned&&actual.Precision==binding.Precision&&actual.Scale==binding.Scale;}
+    return false;
+}
+fn matchesCell(column:orm.Column,binding:orm.BindingType,value:mysql.PreparedValue)->bool{
+    if(value.Kind=="null"){return !column.NotNull&&!column.PrimaryKey;}
+    if(binding.Kind=="bool"){return value.Kind=="int64"&&(value.Integer==0||value.Integer==1);}
+    if(binding.Kind=="int16"||binding.Kind=="int32"||binding.Kind=="int64"){return value.Kind=="int64";}
+    if(binding.Kind=="text"){return value.Kind=="string"&&value.Text.AsBytes().Len()<=65536;}
+    if(binding.Kind=="bytes"){return value.Kind=="bytes"&&value.Data.Len()<=65536;}
+    if(binding.Kind=="decimal"){return value.Kind=="decimal";}
+    return false;
+}
 // @api Read at most one typed row by primary key. | 按主键读取至多一行强类型结果。
 pub fn FindByPk(session:mysql.BoundedSession,entity:orm.Entity,schema:Map<string,orm.BindingType>,key:orm.TypedValue) -> mysql.TypedQueryResult {
     const plan=orm.BuildTypedFindByPk("mysql",entity,schema,key);
     if (!plan.Ok) { return failQuery("orm_plan_invalid",false); }
     if (entity.Columns.Len()<1 || entity.Columns.Len()>128) { return failQuery("orm_result_limits",false); }
     const result=session.QueryPreparedTyped(plan.Sql,lower(plan),entity.Columns.Len() as int32,1);
-    if (result.Ok && result.Columns.Len()!=entity.Columns.Len()) { session.Close(); return failQuery("orm_unexpected_result",true); }
+    if(!result.Ok){return result;}
+    if(result.Columns.Len()!=entity.Columns.Len()||result.Rows.Len()>1){session.Close();return failQuery("orm_unexpected_result",true);}
+    for i in 0..entity.Columns.Len(){
+        const column=entity.Columns.Get(i);const binding=schema.Get(column.Name);
+        if(!matchesColumn(column,binding,result.Columns.Get(i))){session.Close();return failQuery("orm_unexpected_result_type",true);}
+        if(result.Rows.Len()==1 && !matchesCell(column,binding,result.Rows.Get(0).Get(i))){session.Close();return failQuery("orm_unexpected_result_value",true);}
+    }
     return result;
 }

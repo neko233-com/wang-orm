@@ -54,3 +54,13 @@ integration/RunPgTemporalCrud.sh 仅清理自有容器及临时产物；
 无真实 MySQL、远程 TLS 或全平台生产结论。
 
 自动生成 [API 参考](docs/Api.md)：编译器签名及明确范围的双语行为说明。
+
+### MySQL 强类型 ORM 真实独立数据库验收
+
+MySQL 子包严格校验结果列名/类型/宽度/decimal精度及scale/可空性/
+BOOLEAN0或1，严格区分原始二进制/UTF8/NULL；单主键 DML 异常
+多影响行关闭并保留实际数量，不自动重放。实际缓存独立
+MariaDB11.8.10 Mac VM/native CRUD/回滚、独立 SQL 精确两行，
+含DECIMAL65,38、UTF8、NUL/非UTF8 BLOB、空及NULL，实际
+schema/布尔2/多影响行拒绝。驱动794936c；无远程/TLS/生产全平台
+结论，见 mysql/README.md。
