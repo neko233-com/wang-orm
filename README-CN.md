@@ -29,4 +29,6 @@ Wang 1.0.10 Mac arm64 精确编译器 SHA256 `35f2e625b11b2976bb646ea1b2ea1d656b
 
 可选同仓 `postgresql` 与 `mysql` 子包包含受限执行型强类型 CRUD 路径及模拟协议测试；根包无驱动依赖。实际数据库验收仍待完成，边界及精确安装方式见子包文档。
 
-两个可选执行子包已实际从公开源 `9d2da5374b0fdc409d0eb9b0e285247a8ea58494` 冷安装同仓根/子包及独立固定驱动，三包 v3 锁离线不变，普通文件应用严格所有权与模拟协议 VM/native 各 3/3 通过。当前直接安装包 `wang test` 拒绝 E_GIT_PACKAGE_SCOPE，普通应用证据单独记录；真实数据库仍未验收。
+两个可选执行子包已实际从公开源 `9d2da5374b0fdc409d0eb9b0e285247a8ea58494` 冷安装同仓根/子包及独立固定驱动，三包 v3 锁离线不变，普通文件应用严格所有权与模拟协议 VM/native 各 3/3 通过。此前直接安装包 `wang test` 拒绝 E_GIT_PACKAGE_SCOPE，已由 Wang 6d03c20e 修复；普通应用证据单独记录，真实数据库仍未验收。
+
+修复后精确 Wang 1.0.10 Mac 编译器 SHA256 b0f1664c7dc80e63d75d9bc056843f7ec85a7c25c75868f59c0381fcb2a8baed：两子包重新实际冷安装精确三包锁、离线 `wang test --list` 各三例、VM/native 各 3/3，锁与此前 SHA256 完全一致。复验脚本 integration/RunInstalledAdapterTest.sh，未测试真实数据库。
