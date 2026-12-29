@@ -13,3 +13,6 @@
 **本模块仅生成 SQL 与参数描述，不执行数据库操作。** 调用方必须通过真实驱动绑定参数并转换到数据库列类型，禁止手工替换占位符。当前已核对的 `wang-mysql` 与 `wang-pg` 接口尚未验证可执行该绑定描述；SQLite 和实际数据库执行未验证。既有 `Session`/`ExecMigration` 为离线日志，不是数据库事务；既有 DDL、迁移、字面量接口仍需可信元数据/SQL。
 
 Wang 1.0.9 macOS arm64：`wang test tests -j 1 --strict` 和 `wang test tests --native -j 1 --strict` 各 9/9 通过，验证占位符、参数顺序、Unicode、注入形态值及非法元数据。未连接真实 DB。
+
+
+2026-12-29：旧声明迁移到 `const`；当前 Mac arm64 编译器严格 VM/native 各 9/9。

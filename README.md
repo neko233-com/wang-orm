@@ -29,3 +29,8 @@ The descriptor rejects invalid or case-folded duplicate ASCII identifiers, unkno
 ## Verification
 
 Wang 1.0.9 macOS arm64: `wang test tests -j 1 --strict` and `wang test tests --native -j 1 --strict` each 9/9 passed. Includes exact placeholder/order/Unicode/SQL-injection-shaped data and bad metadata rejection. No real database was contacted.
+
+
+2026-12-29: canonical Wang `const` declaration migration. Current Mac arm64
+compiler passed strict VM/native targeted suites 9/9 each. This receipt
+does not add production transport, TLS or cross-platform guarantees.
