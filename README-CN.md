@@ -16,3 +16,5 @@ Wang 1.0.9 macOS arm64：`wang test tests -j 1 --strict` 和 `wang test tests --
 
 
 2026-12-29：旧声明迁移到 `const`；当前 Mac arm64 编译器严格 VM/native 各 9/9。
+
+严格所有权修正：推荐 Entity.AppendColumn，由实体直接修改，无快照分配。旧 AddColumn 仍向输入追加，返回独立元数据快照而非借用别名。迁移使用索引查找，会话自身写入日志，绑定参数由构造者返回本地所有列表。严格包及调用者检查通过，原有 9 项及新增 1 项 VM、Native 10 项通过；无驱动 I/O。

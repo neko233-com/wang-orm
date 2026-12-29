@@ -10,8 +10,8 @@ Metadata-driven ORM helpers: entity/column metadata, DDL, add-only migration pla
 
 ```wang
 var entity = orm.NewEntity("users");
-entity = orm.AddColumn(entity, "id", "BIGINT", true, true, "");
-entity = orm.AddColumn(entity, "name", "TEXT", false, true, "");
+entity.AppendColumn("id", "BIGINT", true, true, "");
+entity.AppendColumn("name", "TEXT", false, true, "");
 var values: Map<string, string> = Map.New();
 values.Set("name", "O'Brien");
 var statement = orm.BuildBoundUpdate("postgresql", entity, "7", values);
@@ -34,3 +34,5 @@ Wang 1.0.9 macOS arm64: `wang test tests -j 1 --strict` and `wang test tests --n
 2026-12-29: canonical Wang `const` declaration migration. Current Mac arm64
 compiler passed strict VM/native targeted suites 9/9 each. This receipt
 does not add production transport, TLS or cross-platform guarantees.
+
+Strict ownership follow-up: prefer Entity.AppendColumn for direct owner mutation with no snapshot allocation. Legacy AddColumn still appends to its input and returns a detached metadata snapshot rather than a borrowed alias (mutations to the returned entity no longer affect the original). Migration lookup uses indexes, session owns log writes, and parameterized builders return their own local parameter lists. Strict package and producer/consumer check, 9 original plus one isolation VM test and 10 native tests pass. No driver I/O.

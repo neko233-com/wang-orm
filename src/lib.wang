@@ -12,6 +12,20 @@ pub class Column {
 pub class Entity {
     Table: string;
     Columns: List<Column>;
+
+    // Preferred owned builder: append directly, with no snapshot allocations.
+    pub fn AppendColumn(name: string, sql_type: string, primary_key: bool, not_null: bool, default_sql: string) {
+        self.Columns.Push(new Column { Name: name, SqlType: sql_type, PrimaryKey: primary_key, NotNull: not_null, Default: default_sql });
+    }
+
+    fn Snapshot() -> Entity {
+        const columns: List<Column> = List.New();
+        for i in 0..self.Columns.Len() {
+            const c = self.Columns.Get(i);
+            columns.Push(new Column { Name: c.Name, SqlType: c.SqlType, PrimaryKey: c.PrimaryKey, NotNull: c.NotNull, Default: c.Default });
+        }
+        return new Entity { Table: self.Table, Columns: columns };
+    }
 }
 
 pub fn NewEntity(table: string) -> Entity {
@@ -19,9 +33,9 @@ pub fn NewEntity(table: string) -> Entity {
 }
 
 pub fn AddColumn(e: Entity, name: string, sql_type: string, primary_key: bool, not_null: bool, default_sql: string) -> Entity {
-    const c = new Column { Name: name, SqlType: sql_type, PrimaryKey: primary_key, NotNull: not_null, Default: default_sql };
-    e.Columns.Push(c);
-    return e;
+    e.AppendColumn(name, sql_type, primary_key, not_null, default_sql);
+    // Legacy wrapper retains mutation but returns a detached snapshot.
+    return e.Snapshot();
 }
 
 pub fn ColumnSql(c: Column) -> string {
@@ -144,14 +158,9 @@ pub class Migration {
     Warnings: List<string>;
 }
 
-fn FindEntity(tables: List<Entity>, name: string) -> Entity {
-    var i: int64 = 0;
-    while (i < tables.Len()) {
-        const e: Entity = tables.Get(i as int32);
-        if (e.Table == name) { return e; }
-        i += 1;
-    }
-    return new Entity { Table: "", Columns: List.New() };
+fn FindEntityIndex(tables: List<Entity>, name: string) -> int32 {
+    for i in 0..tables.Len() { if (tables.Get(i).Table == name) { return i; } }
+    return -1;
 }
 
 fn HasColumn(e: Entity, name: string) -> bool {
@@ -170,10 +179,11 @@ pub fn PlanAddOnly(existing: List<Entity>, desired: List<Entity>) -> Migration {
     var i: int64 = 0;
     while (i < desired.Len()) {
         const want: Entity = desired.Get(i as int32);
-        const have: Entity = FindEntity(existing, want.Table);
-        if (have.Table == "") {
+        const foundIndex = FindEntityIndex(existing, want.Table);
+        if (foundIndex < 0) {
             sql.Push(CreateTableSql(want));
         } else {
+            const have = existing.Get(foundIndex);
             var c: int64 = 0;
             while (c < want.Columns.Len()) {
                 const col: Column = want.Columns.Get(c as int32);
@@ -210,6 +220,8 @@ pub fn PlanAddOnly(existing: List<Entity>, desired: List<Entity>) -> Migration {
 pub class Session {
     Dialect: string;
     Log: List<string>;
+
+    fn Record(sql: string) -> string { self.Log.Push(sql); return sql; }
 }
 
 pub fn OpenSession(dialect: string) -> Session {
@@ -217,8 +229,7 @@ pub fn OpenSession(dialect: string) -> Session {
 }
 
 pub fn Raw(s: Session, sql: string) -> string {
-    s.Log.Push(sql);
-    return sql;
+    return s.Record(sql);
 }
 
 // Render CRUD SQL through the session (CRUD helpers are dialect-neutral SQL here).
@@ -296,10 +307,6 @@ pub class BoundStatement {
 
 fn BoundFailure(error: string) -> BoundStatement {
     return new BoundStatement { Ok: false, Sql: "", Parameters: List.New(), Error: error };
-}
-
-fn BoundSuccess(sql: string, parameters: List<string>) -> BoundStatement {
-    return new BoundStatement { Ok: true, Sql: sql, Parameters: parameters, Error: "" };
 }
 
 fn ValidDialect(dialect: string) -> bool {
@@ -394,7 +401,7 @@ pub fn BuildBoundInsert(dialect: string, entity: Entity, values: Map<string, str
         }
         index += 1;
     }
-    return BoundSuccess("INSERT INTO " + QuotedIdentifier(dialect, entity.Table) + " (" + names + ") VALUES (" + placeholders + ");", parameters);
+    return new BoundStatement { Ok: true, Sql: "INSERT INTO " + QuotedIdentifier(dialect, entity.Table) + " (" + names + ") VALUES (" + placeholders + ");", Parameters: parameters, Error: "" };
 }
 
 pub fn BuildBoundUpdate(dialect: string, entity: Entity, id: string, values: Map<string, string>) -> BoundStatement {
@@ -417,7 +424,7 @@ pub fn BuildBoundUpdate(dialect: string, entity: Entity, id: string, values: Map
         index += 1;
     }
     parameters.Push(id);
-    return BoundSuccess("UPDATE " + QuotedIdentifier(dialect, entity.Table) + " SET " + assignments + " WHERE " + QuotedIdentifier(dialect, key) + " = " + Placeholder(dialect, parameters.Len()) + ";", parameters);
+    return new BoundStatement { Ok: true, Sql: "UPDATE " + QuotedIdentifier(dialect, entity.Table) + " SET " + assignments + " WHERE " + QuotedIdentifier(dialect, key) + " = " + Placeholder(dialect, parameters.Len()) + ";", Parameters: parameters, Error: "" };
 }
 
 pub fn BuildBoundFindByPk(dialect: string, entity: Entity, id: string) -> BoundStatement {
@@ -434,7 +441,7 @@ pub fn BuildBoundFindByPk(dialect: string, entity: Entity, id: string) -> BoundS
     }
     var parameters: List<string> = List.New();
     parameters.Push(id);
-    return BoundSuccess("SELECT " + names + " FROM " + QuotedIdentifier(dialect, entity.Table) + " WHERE " + QuotedIdentifier(dialect, key) + " = " + Placeholder(dialect, 1) + ";", parameters);
+    return new BoundStatement { Ok: true, Sql: "SELECT " + names + " FROM " + QuotedIdentifier(dialect, entity.Table) + " WHERE " + QuotedIdentifier(dialect, key) + " = " + Placeholder(dialect, 1) + ";", Parameters: parameters, Error: "" };
 }
 
 pub fn BuildBoundDelete(dialect: string, entity: Entity, id: string) -> BoundStatement {
@@ -444,5 +451,5 @@ pub fn BuildBoundDelete(dialect: string, entity: Entity, id: string) -> BoundSta
     if (key == "" || id.AsBytes().Len() > 1048576) { return BoundFailure("invalid single primary key"); }
     var parameters: List<string> = List.New();
     parameters.Push(id);
-    return BoundSuccess("DELETE FROM " + QuotedIdentifier(dialect, entity.Table) + " WHERE " + QuotedIdentifier(dialect, key) + " = " + Placeholder(dialect, 1) + ";", parameters);
+    return new BoundStatement { Ok: true, Sql: "DELETE FROM " + QuotedIdentifier(dialect, entity.Table) + " WHERE " + QuotedIdentifier(dialect, key) + " = " + Placeholder(dialect, 1) + ";", Parameters: parameters, Error: "" };
 }

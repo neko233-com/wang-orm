@@ -172,3 +172,17 @@ fn BoundMetadataAndUnsafeInputRejected() {
     composite = orm.AddColumn(composite, "tenant", "INT", true, true, "");
     Assert(!orm.BuildBoundFindByPk("postgresql", composite, "1").Ok);
 }
+
+@Test
+fn MetadataOwnerBuilderAndDetachedLegacyReturn() {
+    const entity=orm.NewEntity("player");
+    entity.AppendColumn("id","INT",true,true,"");
+    AssertEq(entity.Columns.Len(),1);
+    const legacy=orm.AddColumn(entity,"name","TEXT",false,true,"");
+    AssertEq(entity.Columns.Len(),2);
+    AssertEq(legacy.Columns.Len(),2);
+    legacy.Columns.Get(0).Name="detached";
+    legacy.AppendColumn("score","INT",false,false,"0");
+    AssertEq(entity.Columns.Get(0).Name,"id");
+    AssertEq(entity.Columns.Len(),2);
+}
