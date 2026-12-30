@@ -44,3 +44,8 @@ actual installed synthetic protocol tests, separate from live local PG gate.
 Run integration/RunInstalledAdapterTest.sh with both exact root and PG pins.
 
 Canonical PascalCase current source: `Orm`, `Pg`, `Mysql`, explicit `OrmAdapter` for one selected driver child. Preserve Git origin/subdir and exact application pins; no retired alias. Current PG96b3be1 and MySQLdd07b3 exact source, strict retirement19f2689 CWANG=0 primary VM15/15 root + adapter4/4 each and independent local PG/MySQL wire shape VM/native actual. Root API88/15 regenerated, no live DB qualification. Historical receipts stay version-bound.
+
+## Exact canonical installed receipt
+
+Current immutable public source 2427a1a45fe0e1cfe5692be0ebccb01eddab2ee3, exact application v3 lock 0bb6dbdf78a7fbf08872d6fb0c9a21484292faf1656ddb7cab1b925ea2de6a01 unchanged, strict retirement19f2689 CWANG=0 Git-only PATH with network denied after acquisition: ok: 6 module(s), 274 function(s), 37 struct(s); ownership: ok (single-owner model). No actual live service/new native claim.
+Locked direct package API regenerated: {"curated": 4, "entries": 4, "omittedGlobalDeclarations": 0, "structuralOnly": 0}.
