@@ -8,12 +8,12 @@ description: "Build metadata-driven SQL, exact typed bound CRUD and additive mig
 
 Use the exact package API, not a guessed standard-library equivalent.
 
-- Package: `wang-orm`, manifest version `0.1.0`, entry `src/lib.wang`.
-- Source revision: `39b9fbcfb65d96dc2965e8ae636b6ea18b57dbc9` (reviewed source, not a release tag).
+- Package: `wang-orm`, manifest version `0.1.0`, entry `src/Lib.wang`.
+- Source revision: `2427a1a45fe0e1cfe5692be0ebccb01eddab2ee3` (reviewed source, not a release tag).
 - Catalog source evidence: `3ac6a9e37fb250b45da966ccd402ac8394c30d7f` (historical proof may differ from the source revision).
 - Declared dependency aliases: none. Preserve a checked lock and the configured shared cache.
-- Read `wang.toml`, `src/lib.wang`, and `README.md` before implementing a consumer; exact signatures and limitations live there. Relative imports are case-sensitive.
-- For a new consumer, the named-ref descriptor is `orm = { git = "https://github.com/neko233-com/wang-orm", branch = "main" }` under `[dependencies]`. Verify the resolved commit against the source you reviewed and retain its exact lock. Import with `import orm;`. Do not silently update an existing lock.
+- Read `wang.toml`, `src/Lib.wang`, and `README.md` before implementing a consumer; exact signatures and limitations live there. Relative imports are case-sensitive.
+- For a new consumer, the named-ref descriptor is `Orm = { git = "https://github.com/neko233-com/wang-orm", branch = "main" }` under `[dependencies]`. Verify the resolved commit against the source you reviewed and retain its exact lock. Import with `import Orm;`. Do not silently update an existing lock.
 
 ## Choose the API
 
@@ -36,3 +36,5 @@ Use the exact package API, not a guessed standard-library equivalent.
 - Start with `wang check .`; run only the affected existing test group(s): `tests/Orm.test.wang`, `tests/TypedOrm.test.wang`.
 - Example from repo root: `wang test tests/Orm.test.wang --strict -j 1` and `wang test tests/Orm.test.wang --strict --native -j 1`. These are commands, not new verification receipts. Use only the changed test group during development; use explicit synthetic/local service fixtures and remove only owned scratch processes/files.
 - If the checked compiler or dependency rejects older syntax, migrate intentionally with tests; never disable ownership to hide a diagnostic. Do not claim TLS, live service, platform or production acceptance beyond actual evidence.
+
+- Exact current canonical source 2427a1a45fe0e1cfe5692be0ebccb01eddab2ee3; strict retirement19f CWANG=0 root VM15/15 + both local adapter4/4 and independent driver wire VM/native PASS, exact PG96b3be1/MySQLdd07b3. No live DB claim.

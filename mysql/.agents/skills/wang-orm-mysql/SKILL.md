@@ -17,3 +17,5 @@ description: "Use opt-in bounded typed ORM CRUD on an owned wang-mysql session, 
 - Actual disposable MariaDB11.8.10 Mac VM/native CRUD/rollback, raw BLOB/Decimal65,38/UTF8/NULL, independent SQL exact two rows, actual schema/boolean/multiple-affected drift refused; strict6/296/44, synthetic MySQL4/4 and PG4/4 each. Use integration/RunMysqlTypedCrud.sh only cached disposable Kiri. No remote/TLS/live Oracle/PG temporal coercion. Current cold public exact receipt separate.
 
 - Current exact cold nested gate: root/member `3ac6a9e37fb250b45da966ccd402ac8394c30d7f` + driver `794936c61e7c1a569bf3a226e9af54ad4202200d`, three-row v3 lock `8e867bae2613140fbd187db66a374cb484cadab6cb3895da574a2f5a4f951dcf`, no-network nested tests VM/native4/4 each, unchanged lock; see README.
+
+- Exact current canonical source 2427a1a45fe0e1cfe5692be0ebccb01eddab2ee3; strict retirement19f CWANG=0 root VM15/15 + both local adapter4/4 and independent driver wire VM/native PASS, exact PG96b3be1/MySQLdd07b3. No live DB claim.

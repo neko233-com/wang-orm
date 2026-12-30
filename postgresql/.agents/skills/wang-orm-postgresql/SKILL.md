@@ -17,3 +17,5 @@ description: "Use opt-in bounded typed ORM CRUD on an owned wang-pg session, wit
 - Actual local disposable PG16.16 VM/native typed CRUD transaction/rollback independently verified by psql; synthetic transport4/4 each. Run integration/RunPgTemporalCrud.sh only with cached disposable Kiri and headroom. No remote/TLS/live MySQL production scope. Current cold exact lock receipt follows.
 
 - Current cold exact root/member `9770acd031d99f6cb61f92ee32f04ca1fe56c9eb` and driver pin above: fresh three-row v3 lock `3a8524d597d73c0b956dbab8d410c90318729d3df410ac7c74d0c5b9ac493296`; Git disabled, nested list4 and VM/native4/4, lock unchanged. RunInstalledAdapterTest.sh <root exact pin> <PG exact pin>. Prior live separate local fixture.
+
+- Exact current canonical source 2427a1a45fe0e1cfe5692be0ebccb01eddab2ee3; strict retirement19f CWANG=0 root VM15/15 + both local adapter4/4 and independent driver wire VM/native PASS, exact PG96b3be1/MySQLdd07b3. No live DB claim.
