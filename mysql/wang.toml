@@ -5,5 +5,5 @@ entry = "src/Lib.wang"
 description = "Opt-in typed ORM MySQL bounded prepared CRUD adapter"
 
 [dependencies]
-orm = { git = "https://github.com/neko233-com/wang-orm", branch = "main" }
-mysql = { git = "https://github.com/neko233-com/wang-mysql", branch = "main" }
+Orm = { git = "https://github.com/neko233-com/wang-orm", branch = "main" }
+Mysql = { git = "https://github.com/neko233-com/wang-mysql", branch = "main" }

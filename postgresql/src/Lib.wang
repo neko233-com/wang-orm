@@ -1,68 +1,68 @@
 // The executing API accepts typed CRUD inputs only. The mutable root plan is
 // allocated locally and never accepted from callers as arbitrary executable SQL.
-import orm;
-import pg;
+import Orm;
+import Pg;
 
 fn oidFor(kind:string) -> int32 {
     if (kind=="int16") { return 21; } if (kind=="int32") { return 23; } if (kind=="int64") { return 20; }
     if (kind=="bool") { return 16; } if (kind=="text") { return 25; } if (kind=="bytes") { return 17; }
     if (kind=="decimal") { return 1700; } if (kind=="timestamp_without_time_zone") { return 1114; } if (kind=="timestamp_with_time_zone") { return 1184; } if (kind=="uuid") { return 2950; } return 0;
 }
-fn pgParameter(parameter:orm.TypedParameter) -> pg.BinaryParameter {
-    if (parameter.IsNull) { return pg.BinaryNullParameter(oidFor(parameter.Kind)); }
-    if (parameter.Kind=="int16") { return pg.Int16Parameter(parameter.Integer); }
-    if (parameter.Kind=="int32") { return pg.Int32Parameter(parameter.Integer); }
-    if (parameter.Kind=="int64") { return pg.Int64Parameter(parameter.Integer); }
-    if (parameter.Kind=="bool") { return pg.BoolParameter(parameter.Boolean); }
-    if (parameter.Kind=="text") { return pg.BinaryTextParameter(parameter.Text); }
-    if (parameter.Kind=="bytes") { return pg.BytesParameter(parameter.Data); }
-    if (parameter.Kind=="decimal") { return pg.NumericParameter(parameter.Text); }
-    if (parameter.Kind=="timestamp_without_time_zone") { return pg.TimestampMicrosecondsParameter(parameter.Integer); }
-    if (parameter.Kind=="timestamp_with_time_zone") { return pg.TimestampWithTimeZoneMicrosecondsParameter(parameter.Integer); }
-    if (parameter.Kind=="uuid") { return pg.UuidBytesParameter(parameter.Data); }
-    return pg.BinaryNullParameter(0);
+fn pgParameter(parameter:Orm.TypedParameter) -> Pg.BinaryParameter {
+    if (parameter.IsNull) { return Pg.BinaryNullParameter(oidFor(parameter.Kind)); }
+    if (parameter.Kind=="int16") { return Pg.Int16Parameter(parameter.Integer); }
+    if (parameter.Kind=="int32") { return Pg.Int32Parameter(parameter.Integer); }
+    if (parameter.Kind=="int64") { return Pg.Int64Parameter(parameter.Integer); }
+    if (parameter.Kind=="bool") { return Pg.BoolParameter(parameter.Boolean); }
+    if (parameter.Kind=="text") { return Pg.BinaryTextParameter(parameter.Text); }
+    if (parameter.Kind=="bytes") { return Pg.BytesParameter(parameter.Data); }
+    if (parameter.Kind=="decimal") { return Pg.NumericParameter(parameter.Text); }
+    if (parameter.Kind=="timestamp_without_time_zone") { return Pg.TimestampMicrosecondsParameter(parameter.Integer); }
+    if (parameter.Kind=="timestamp_with_time_zone") { return Pg.TimestampWithTimeZoneMicrosecondsParameter(parameter.Integer); }
+    if (parameter.Kind=="uuid") { return Pg.UuidBytesParameter(parameter.Data); }
+    return Pg.BinaryNullParameter(0);
 }
-fn fail(error:string,unknown:bool) -> pg.BinaryTable {
-    return new pg.BinaryTable { Ok:false, Error:error, SqlState:"", UnknownOutcome:unknown, Ready:false, CommandTag:"", Columns:List.New(), Rows:List.New() };
+fn fail(error:string,unknown:bool) -> Pg.BinaryTable {
+    return new Pg.BinaryTable { Ok:false, Error:error, SqlState:"", UnknownOutcome:unknown, Ready:false, CommandTag:"", Columns:List.New(), Rows:List.New() };
 }
-fn executePlan(session:pg.Session,plan:orm.TypedStatement,columns:int32,maxReplyBytes:int32) -> pg.BinaryTable {
+fn executePlan(session:Pg.Session,plan:Orm.TypedStatement,columns:int32,maxReplyBytes:int32) -> Pg.BinaryTable {
     if (!plan.Ok || plan.Dialect!="postgresql") { return fail("orm_plan_invalid",false); }
     if (columns<1 || columns>128 || maxReplyBytes<128 || maxReplyBytes>2097152) { return fail("orm_result_limits",false); }
-    const parameters:List<pg.BinaryParameter> = List.New();
+    const parameters:List<Pg.BinaryParameter> = List.New();
     for i in 0..plan.Parameters.Len() {
         const parameter=pgParameter(plan.Parameters.Get(i));
         if (!parameter.Valid) { return fail("orm_parameter_invalid",false); }
         parameters.Push(parameter);
     }
     // Driver keeps its exact server error/Ready/UnknownOutcome contract. No retry.
-    const result=pg.ExecuteBinary(session,plan.Sql,parameters,columns,1,maxReplyBytes);
+    const result=Pg.ExecuteBinary(session,plan.Sql,parameters,columns,1,maxReplyBytes);
     if (!result.Ok) { return result; }
     if (plan.Operation=="find") {
-        if (result.Columns.Len()!=columns || !result.CommandTag.StartsWith("SELECT ")) { pg.CloseSession(session); return fail("orm_unexpected_result",true); }
+        if (result.Columns.Len()!=columns || !result.CommandTag.StartsWith("SELECT ")) { Pg.CloseSession(session); return fail("orm_unexpected_result",true); }
     } else {
-        if (result.Columns.Len()!=0 || result.Rows.Len()!=0 || !result.CommandTag.StartsWith(plan.Operation.ToUpper()+" ")) { pg.CloseSession(session); return fail("orm_unexpected_result",true); }
+        if (result.Columns.Len()!=0 || result.Rows.Len()!=0 || !result.CommandTag.StartsWith(plan.Operation.ToUpper()+" ")) { Pg.CloseSession(session); return fail("orm_unexpected_result",true); }
     }
     return result;
 }
 // @api Execute typed INSERT through one owned bounded session, no automatic replay. | 通过单所有者有界会话执行强类型插入，不自动重放。
-pub fn Insert(session:pg.Session,entity:orm.Entity,schema:Map<string,orm.BindingType>,values:Map<string,orm.TypedValue>,maxReplyBytes:int32) -> pg.BinaryTable { return executePlan(session,orm.BuildTypedInsert("postgresql",entity,schema,values),1,maxReplyBytes); }
+pub fn Insert(session:Pg.Session,entity:Orm.Entity,schema:Map<string,Orm.BindingType>,values:Map<string,Orm.TypedValue>,maxReplyBytes:int32) -> Pg.BinaryTable { return executePlan(session,Orm.BuildTypedInsert("postgresql",entity,schema,values),1,maxReplyBytes); }
 // @api Execute typed UPDATE by primary key. | 按主键执行强类型更新。
-pub fn Update(session:pg.Session,entity:orm.Entity,schema:Map<string,orm.BindingType>,key:orm.TypedValue,values:Map<string,orm.TypedValue>,maxReplyBytes:int32) -> pg.BinaryTable { return executePlan(session,orm.BuildTypedUpdate("postgresql",entity,schema,key,values),1,maxReplyBytes); }
+pub fn Update(session:Pg.Session,entity:Orm.Entity,schema:Map<string,Orm.BindingType>,key:Orm.TypedValue,values:Map<string,Orm.TypedValue>,maxReplyBytes:int32) -> Pg.BinaryTable { return executePlan(session,Orm.BuildTypedUpdate("postgresql",entity,schema,key,values),1,maxReplyBytes); }
 // @api Execute typed DELETE by primary key. | 按主键执行强类型删除。
-pub fn Delete(session:pg.Session,entity:orm.Entity,schema:Map<string,orm.BindingType>,key:orm.TypedValue,maxReplyBytes:int32) -> pg.BinaryTable { return executePlan(session,orm.BuildTypedDelete("postgresql",entity,schema,key),1,maxReplyBytes); }
+pub fn Delete(session:Pg.Session,entity:Orm.Entity,schema:Map<string,Orm.BindingType>,key:Orm.TypedValue,maxReplyBytes:int32) -> Pg.BinaryTable { return executePlan(session,Orm.BuildTypedDelete("postgresql",entity,schema,key),1,maxReplyBytes); }
 // @api Read at most one typed row by primary key. | 按主键读取至多一行强类型结果。
-pub fn FindByPk(session:pg.Session,entity:orm.Entity,schema:Map<string,orm.BindingType>,key:orm.TypedValue,maxReplyBytes:int32) -> pg.BinaryTable {
-    const result=executePlan(session,orm.BuildTypedFindByPk("postgresql",entity,schema,key),entity.Columns.Len() as int32,maxReplyBytes);
+pub fn FindByPk(session:Pg.Session,entity:Orm.Entity,schema:Map<string,Orm.BindingType>,key:Orm.TypedValue,maxReplyBytes:int32) -> Pg.BinaryTable {
+    const result=executePlan(session,Orm.BuildTypedFindByPk("postgresql",entity,schema,key),entity.Columns.Len() as int32,maxReplyBytes);
     if (!result.Ok) { return result; }
     for i in 0..entity.Columns.Len() {
         const column=entity.Columns.Get(i); const binding=schema.Get(column.Name);
         if (binding.Kind=="timestamp_without_time_zone" || binding.Kind=="timestamp_with_time_zone" || binding.Kind=="uuid") {
             const observed=result.Columns.Get(i);
-            if (observed.Name!=column.Name || observed.Oid!=oidFor(binding.Kind)) { pg.CloseSession(session); return fail("orm_unexpected_result_type",true); }
+            if (observed.Name!=column.Name || observed.Oid!=oidFor(binding.Kind)) { Pg.CloseSession(session); return fail("orm_unexpected_result_type",true); }
             if (result.Rows.Len()==1) {
                 const cell=result.Rows.Get(0).Get(i);
-                if (cell.Kind=="null" && (column.NotNull || column.PrimaryKey)) { pg.CloseSession(session); return fail("orm_unexpected_result_null",true); }
-                if (cell.Kind!="null" && cell.Kind!=binding.Kind) { pg.CloseSession(session); return fail("orm_unexpected_result_type",true); }
+                if (cell.Kind=="null" && (column.NotNull || column.PrimaryKey)) { Pg.CloseSession(session); return fail("orm_unexpected_result_null",true); }
+                if (cell.Kind!="null" && cell.Kind!=binding.Kind) { Pg.CloseSession(session); return fail("orm_unexpected_result_type",true); }
             }
         }
     }

@@ -1,25 +1,25 @@
 // Opt-in typed CRUD using a caller-owned bounded authenticated session. The
 // executable SQL plan is generated internally, not accepted from callers.
-import orm;
-import mysql;
+import Orm;
+import Mysql;
 
-fn mysqlParameter(parameter:orm.TypedParameter) -> mysql.PreparedParameter {
-    if (parameter.IsNull) { return mysql.NullParameter(); }
-    if (parameter.Kind=="int16" || parameter.Kind=="int32" || parameter.Kind=="int64") { return mysql.Int64Parameter(parameter.Integer); }
-    if (parameter.Kind=="bool") { return mysql.BoolParameter(parameter.Boolean); }
-    if (parameter.Kind=="text") { return mysql.TextParameter(parameter.Text); }
-    if (parameter.Kind=="bytes") { return mysql.BytesParameter(parameter.Data); }
-    if (parameter.Kind=="decimal") { return mysql.DecimalParameter(parameter.Text,parameter.Precision,parameter.Scale); }
-    return new mysql.PreparedParameter { Kind:"invalid", Text:"", Integer:0, Boolean:false, Data:Bytes.New(0), Precision:0, Scale:0 };
+fn mysqlParameter(parameter:Orm.TypedParameter) -> Mysql.PreparedParameter {
+    if (parameter.IsNull) { return Mysql.NullParameter(); }
+    if (parameter.Kind=="int16" || parameter.Kind=="int32" || parameter.Kind=="int64") { return Mysql.Int64Parameter(parameter.Integer); }
+    if (parameter.Kind=="bool") { return Mysql.BoolParameter(parameter.Boolean); }
+    if (parameter.Kind=="text") { return Mysql.TextParameter(parameter.Text); }
+    if (parameter.Kind=="bytes") { return Mysql.BytesParameter(parameter.Data); }
+    if (parameter.Kind=="decimal") { return Mysql.DecimalParameter(parameter.Text,parameter.Precision,parameter.Scale); }
+    return new Mysql.PreparedParameter { Kind:"invalid", Text:"", Integer:0, Boolean:false, Data:Bytes.New(0), Precision:0, Scale:0 };
 }
-fn lower(plan:orm.TypedStatement) -> List<mysql.PreparedParameter> {
-    const parameters:List<mysql.PreparedParameter> = List.New();
+fn lower(plan:Orm.TypedStatement) -> List<Mysql.PreparedParameter> {
+    const parameters:List<Mysql.PreparedParameter> = List.New();
     for i in 0..plan.Parameters.Len() { parameters.Push(mysqlParameter(plan.Parameters.Get(i))); }
     return parameters;
 }
-fn failDml(error:string) -> mysql.BoundedDmlResult { return new mysql.BoundedDmlResult { Ok:false, UnknownOutcome:false, Affected:0, ServerErrorCode:0, Error:error }; }
-fn failQuery(error:string,unknown:bool) -> mysql.TypedQueryResult { return new mysql.TypedQueryResult { Ok:false, UnknownOutcome:unknown, ServerErrorCode:0, Error:error, Columns:List.New(), Rows:List.New() }; }
-fn executePlan(session:mysql.BoundedSession,plan:orm.TypedStatement) -> mysql.BoundedDmlResult {
+fn failDml(error:string) -> Mysql.BoundedDmlResult { return new Mysql.BoundedDmlResult { Ok:false, UnknownOutcome:false, Affected:0, ServerErrorCode:0, Error:error }; }
+fn failQuery(error:string,unknown:bool) -> Mysql.TypedQueryResult { return new Mysql.TypedQueryResult { Ok:false, UnknownOutcome:unknown, ServerErrorCode:0, Error:error, Columns:List.New(), Rows:List.New() }; }
+fn executePlan(session:Mysql.BoundedSession,plan:Orm.TypedStatement) -> Mysql.BoundedDmlResult {
     if (!plan.Ok || plan.Dialect!="mysql") { return failDml("orm_plan_invalid"); }
     const parameters=lower(plan);
     // ExecPrepared validates exact encoded params and bounded owner state
@@ -27,19 +27,19 @@ fn executePlan(session:mysql.BoundedSession,plan:orm.TypedStatement) -> mysql.Bo
     const result=session.ExecPrepared(plan.Sql,parameters);
     if(result.Ok && (result.Affected<0 || result.Affected>1 || (plan.Operation=="insert"&&result.Affected!=1))){
         session.Close();
-        return new mysql.BoundedDmlResult{Ok:false,UnknownOutcome:true,Affected:result.Affected,ServerErrorCode:0,Error:"orm_unexpected_affected_rows"};
+        return new Mysql.BoundedDmlResult{Ok:false,UnknownOutcome:true,Affected:result.Affected,ServerErrorCode:0,Error:"orm_unexpected_affected_rows"};
     }
     return result;
 }
 // @api Execute typed INSERT using the bounded session without retry. | 使用有界会话执行强类型插入，不自动重试。
-pub fn Insert(session:mysql.BoundedSession,entity:orm.Entity,schema:Map<string,orm.BindingType>,values:Map<string,orm.TypedValue>) -> mysql.BoundedDmlResult { return executePlan(session,orm.BuildTypedInsert("mysql",entity,schema,values)); }
+pub fn Insert(session:Mysql.BoundedSession,entity:Orm.Entity,schema:Map<string,Orm.BindingType>,values:Map<string,Orm.TypedValue>) -> Mysql.BoundedDmlResult { return executePlan(session,Orm.BuildTypedInsert("mysql",entity,schema,values)); }
 // @api Execute typed UPDATE by primary key. | 按主键执行强类型更新。
-pub fn Update(session:mysql.BoundedSession,entity:orm.Entity,schema:Map<string,orm.BindingType>,key:orm.TypedValue,values:Map<string,orm.TypedValue>) -> mysql.BoundedDmlResult { return executePlan(session,orm.BuildTypedUpdate("mysql",entity,schema,key,values)); }
+pub fn Update(session:Mysql.BoundedSession,entity:Orm.Entity,schema:Map<string,Orm.BindingType>,key:Orm.TypedValue,values:Map<string,Orm.TypedValue>) -> Mysql.BoundedDmlResult { return executePlan(session,Orm.BuildTypedUpdate("mysql",entity,schema,key,values)); }
 // @api Execute typed DELETE by primary key. | 按主键执行强类型删除。
-pub fn Delete(session:mysql.BoundedSession,entity:orm.Entity,schema:Map<string,orm.BindingType>,key:orm.TypedValue) -> mysql.BoundedDmlResult { return executePlan(session,orm.BuildTypedDelete("mysql",entity,schema,key)); }
+pub fn Delete(session:Mysql.BoundedSession,entity:Orm.Entity,schema:Map<string,Orm.BindingType>,key:Orm.TypedValue) -> Mysql.BoundedDmlResult { return executePlan(session,Orm.BuildTypedDelete("mysql",entity,schema,key)); }
 // Match exact observed result schema; no silent unsigned/width/decimal or
 // nullability coercion. MySQL BOOLEAN is TINYINT(1), typed result remains 0/1.
-fn matchesColumn(column:orm.Column,binding:orm.BindingType,actual:mysql.PreparedColumn)->bool{
+fn matchesColumn(column:Orm.Column,binding:Orm.BindingType,actual:Mysql.PreparedColumn)->bool{
     if(actual.Name!=column.Name||((actual.Flags%2==1)!=(column.NotNull||column.PrimaryKey))){return false;}
     if(binding.Kind=="int16"){return actual.Kind=="int64"&&actual.TypeCode==2&&!actual.Unsigned;}
     if(binding.Kind=="int32"){return actual.Kind=="int64"&&actual.TypeCode==3&&!actual.Unsigned;}
@@ -50,7 +50,7 @@ fn matchesColumn(column:orm.Column,binding:orm.BindingType,actual:mysql.Prepared
     if(binding.Kind=="decimal"){return actual.Kind=="decimal"&&!actual.Unsigned&&actual.Precision==binding.Precision&&actual.Scale==binding.Scale;}
     return false;
 }
-fn matchesCell(column:orm.Column,binding:orm.BindingType,value:mysql.PreparedValue)->bool{
+fn matchesCell(column:Orm.Column,binding:Orm.BindingType,value:Mysql.PreparedValue)->bool{
     if(value.Kind=="null"){return !column.NotNull&&!column.PrimaryKey;}
     if(binding.Kind=="bool"){return value.Kind=="int64"&&(value.Integer==0||value.Integer==1);}
     if(binding.Kind=="int16"||binding.Kind=="int32"||binding.Kind=="int64"){return value.Kind=="int64";}
@@ -60,8 +60,8 @@ fn matchesCell(column:orm.Column,binding:orm.BindingType,value:mysql.PreparedVal
     return false;
 }
 // @api Read at most one typed row by primary key. | 按主键读取至多一行强类型结果。
-pub fn FindByPk(session:mysql.BoundedSession,entity:orm.Entity,schema:Map<string,orm.BindingType>,key:orm.TypedValue) -> mysql.TypedQueryResult {
-    const plan=orm.BuildTypedFindByPk("mysql",entity,schema,key);
+pub fn FindByPk(session:Mysql.BoundedSession,entity:Orm.Entity,schema:Map<string,Orm.BindingType>,key:Orm.TypedValue) -> Mysql.TypedQueryResult {
+    const plan=Orm.BuildTypedFindByPk("mysql",entity,schema,key);
     if (!plan.Ok) { return failQuery("orm_plan_invalid",false); }
     if (entity.Columns.Len()<1 || entity.Columns.Len()>128) { return failQuery("orm_result_limits",false); }
     const result=session.QueryPreparedTyped(plan.Sql,lower(plan),entity.Columns.Len() as int32,1);

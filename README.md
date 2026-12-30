@@ -9,12 +9,12 @@ Metadata-driven ORM helpers: entity/column metadata, DDL, add-only migration pla
 `BuildBoundInsert`, `BuildBoundUpdate`, `BuildBoundFindByPk`, and `BuildBoundDelete` produce `BoundStatement { Ok, Sql, Parameters, Error }` without interpolating values. They support case-sensitive dialect tokens `mysql`, `postgresql`, and `sqlite`, using quoted identifiers and `?` (MySQL/SQLite) or `$1`, `$2`, etc. (PostgreSQL). Parameters are ordered by original column metadata, with the primary key appended last for update. Strings stay exact (including leading zeros, quotes, backslashes and UTF-8); no automatic number/null conversion.
 
 ```wang
-var entity = orm.NewEntity("users");
+var entity = Orm.NewEntity("users");
 entity.AppendColumn("id", "BIGINT", true, true, "");
 entity.AppendColumn("name", "TEXT", false, true, "");
 var values: Map<string, string> = Map.New();
 values.Set("name", "O'Brien");
-var statement = orm.BuildBoundUpdate("postgresql", entity, "7", values);
+var statement = Orm.BuildBoundUpdate("postgresql", entity, "7", values);
 if (statement.Ok) {
     // SQL: UPDATE "users" SET "name" = $1 WHERE "id" = $2;
     // Pass Sql and Parameters separately to an actual bound-parameter driver.
@@ -140,3 +140,5 @@ typed CRUD/rollback, independent SQL exact two rows (DECIMAL65,38,
 UTF8, raw BLOB/empty/NULL, signed widths) and actual schema/boolean/multiple
 affected drift rejected. Current exact driver794936c; see [child evidence](mysql/README.md).
 No PG temporal coercion, user DB, TLS adapter or remote production proof.
+
+Canonical PascalCase current source: `Orm`, `Pg`, `Mysql`, explicit `OrmAdapter` for one selected driver child. Preserve Git origin/subdir and exact application pins; no retired alias. Current PG96b3be1 and MySQLdd07b3 exact source, strict retirement19f2689 CWANG=0 primary VM15/15 root + adapter4/4 each and independent local PG/MySQL wire shape VM/native actual. Root API88/15 regenerated, no live DB qualification. Historical receipts stay version-bound.

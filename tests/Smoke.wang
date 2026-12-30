@@ -1,0 +1,12 @@
+import "../src/Lib.wang" as Orm;
+
+fn main() {
+    var e = Orm.NewEntity("users");
+    e = Orm.AddColumn(e, "id", "BIGINT", true, true, "");
+    e = Orm.AddColumn(e, "name", "TEXT", false, true, "");
+    Io.Println(Orm.CreateTableSql(e));
+    const v: Map<string, string> = Map.New();
+    v.Set("id", "1");
+    v.Set("name", "neko");
+    Io.Println(Orm.InsertSql(e, v));
+}

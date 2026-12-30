@@ -1,7 +1,7 @@
-import "../src/lib.wang" as orm;
+import "../src/Lib.wang" as Orm;
 
-fn TypedEntity() -> orm.Entity {
-    const e=orm.NewEntity("players");
+fn TypedEntity() -> Orm.Entity {
+    const e=Orm.NewEntity("players");
     e.AppendColumn("id","BIGINT",true,true,"");
     e.AppendColumn("name","TEXT",false,true,"");
     e.AppendColumn("rank","SMALLINT",false,false,"");
@@ -12,26 +12,26 @@ fn TypedEntity() -> orm.Entity {
     e.AppendColumn("note","TEXT",false,false,"");
     return e;
 }
-fn Bindings() -> Map<string,orm.BindingType> {
-    const types:Map<string,orm.BindingType> = Map.New();
-    types.Set("id",orm.TypeInt64()); types.Set("name",orm.TypeText());
-    types.Set("rank",orm.TypeInt16()); types.Set("score",orm.TypeInt32());
-    types.Set("active",orm.TypeBoolean()); types.Set("payload",orm.TypeBytes());
-    types.Set("price",orm.TypeDecimal(5,2)); types.Set("note",orm.TypeText());
+fn Bindings() -> Map<string,Orm.BindingType> {
+    const types:Map<string,Orm.BindingType> = Map.New();
+    types.Set("id",Orm.TypeInt64()); types.Set("name",Orm.TypeText());
+    types.Set("rank",Orm.TypeInt16()); types.Set("score",Orm.TypeInt32());
+    types.Set("active",Orm.TypeBoolean()); types.Set("payload",Orm.TypeBytes());
+    types.Set("price",Orm.TypeDecimal(5,2)); types.Set("note",Orm.TypeText());
     return types;
 }
 
 @Test
 fn TypedBoundInsertPreservesOrderAndExactDetachedValues() {
     const e=TypedEntity(); const types=Bindings();
-    const values:Map<string,orm.TypedValue> = Map.New();
+    const values:Map<string,Orm.TypedValue> = Map.New();
     var raw=Bytes.New(3); raw[0]=0; raw[1]=255; raw[2]=120;
-    const binary=orm.BytesValue(raw);
-    values.Set("note",orm.NullValue()); values.Set("price",orm.DecimalValue("-123.40"));
-    values.Set("payload",binary); values.Set("active",orm.BooleanValue(true));
-    values.Set("score",orm.Int32Value(-2147483648)); values.Set("rank",orm.Int16Value(-32768));
-    values.Set("name",orm.TextValue(r#"O'Brien;--茶"#)); values.Set("id",orm.Int64Value(-9223372036854775807-1));
-    const plan=orm.BuildTypedInsert("postgresql",e,types,values);
+    const binary=Orm.BytesValue(raw);
+    values.Set("note",Orm.NullValue()); values.Set("price",Orm.DecimalValue("-123.40"));
+    values.Set("payload",binary); values.Set("active",Orm.BooleanValue(true));
+    values.Set("score",Orm.Int32Value(-2147483648)); values.Set("rank",Orm.Int16Value(-32768));
+    values.Set("name",Orm.TextValue(r#"O'Brien;--茶"#)); values.Set("id",Orm.Int64Value(-9223372036854775807-1));
+    const plan=Orm.BuildTypedInsert("postgresql",e,types,values);
     Assert(plan.Ok);
     AssertEq(plan.Sql,"INSERT INTO \"players\" (\"id\", \"name\", \"rank\", \"score\", \"active\", \"payload\", \"price\", \"note\") VALUES ($1, $2, $3, $4, $5, $6, $7, $8);");
     AssertEq(plan.Dialect,"postgresql"); AssertEq(plan.Operation,"insert");
@@ -48,9 +48,9 @@ fn TypedBoundInsertPreservesOrderAndExactDetachedValues() {
     raw[1]=1; binary.Data[2]=1;
     AssertEq(Crypto.HexEncode(plan.Parameters.Get(5).Data),"00ff78");
     Assert(!plan.Sql.Contains("O'Brien")); Assert(!plan.Sql.Contains("-123.40"));
-    values.Set("payload",orm.BytesValue(Bytes.New(0)));
-    values.Set("note",orm.TextValue(""));
-    const empty=orm.BuildTypedInsert("mysql",e,types,values);
+    values.Set("payload",Orm.BytesValue(Bytes.New(0)));
+    values.Set("note",Orm.TextValue(""));
+    const empty=Orm.BuildTypedInsert("mysql",e,types,values);
     Assert(empty.Ok); Assert(!empty.Parameters.Get(5).IsNull); AssertEq(empty.Parameters.Get(5).Data.Len(),0);
     Assert(!empty.Parameters.Get(7).IsNull); AssertEq(empty.Parameters.Get(7).Text,"");
 }
@@ -58,87 +58,87 @@ fn TypedBoundInsertPreservesOrderAndExactDetachedValues() {
 @Test
 fn TypedCrudUsesSameShapeAndPrimaryKeyOrdering() {
     const e=TypedEntity(); const types=Bindings();
-    const values:Map<string,orm.TypedValue> = Map.New();
-    values.Set("price",orm.NullValue()); values.Set("name",orm.TextValue("new"));
-    const update=orm.BuildTypedUpdate("mysql",e,types,orm.Int64Value(42),values);
+    const values:Map<string,Orm.TypedValue> = Map.New();
+    values.Set("price",Orm.NullValue()); values.Set("name",Orm.TextValue("new"));
+    const update=Orm.BuildTypedUpdate("mysql",e,types,Orm.Int64Value(42),values);
     Assert(update.Ok); AssertEq(update.Sql,"UPDATE `players` SET `name` = ?, `price` = ? WHERE `id` = ?;");
     AssertEq(update.Parameters.Get(0).Column,"name"); Assert(update.Parameters.Get(1).IsNull);
     AssertEq(update.Parameters.Get(1).Kind,"decimal"); AssertEq(update.Parameters.Get(1).Scale,2);
     AssertEq(update.Parameters.Get(2).Column,"id"); AssertEq(update.Parameters.Get(2).Integer,42);
-    const find=orm.BuildTypedFindByPk("sqlite",e,types,orm.Int64Value(42));
+    const find=Orm.BuildTypedFindByPk("sqlite",e,types,Orm.Int64Value(42));
     Assert(find.Ok); AssertEq(find.Parameters.Get(0).Integer,42);
     AssertEq(find.Sql,"SELECT \"id\", \"name\", \"rank\", \"score\", \"active\", \"payload\", \"price\", \"note\" FROM \"players\" WHERE \"id\" = ?;");
-    const remove=orm.BuildTypedDelete("postgresql",e,types,orm.Int64Value(42));
+    const remove=Orm.BuildTypedDelete("postgresql",e,types,Orm.Int64Value(42));
     Assert(remove.Ok); AssertEq(remove.Sql,"DELETE FROM \"players\" WHERE \"id\" = $1;");
-    Assert(!orm.BuildTypedDelete("postgresql",e,types,orm.NullValue()).Ok);
-    Assert(!orm.BuildTypedFindByPk("postgresql",e,types,orm.TextValue("42")).Ok);
-    values.Set("id",orm.Int64Value(1)); Assert(!orm.BuildTypedUpdate("mysql",e,types,orm.Int64Value(42),values).Ok);
+    Assert(!Orm.BuildTypedDelete("postgresql",e,types,Orm.NullValue()).Ok);
+    Assert(!Orm.BuildTypedFindByPk("postgresql",e,types,Orm.TextValue("42")).Ok);
+    values.Set("id",Orm.Int64Value(1)); Assert(!Orm.BuildTypedUpdate("mysql",e,types,Orm.Int64Value(42),values).Ok);
 }
 
 @Test
 fn TypedSchemaNullabilityAndNumericValidationFailWithoutPartialSql() {
     const e=TypedEntity(); const types=Bindings();
-    const values:Map<string,orm.TypedValue> = Map.New();
-    values.Set("name",orm.NullValue());
-    const invalid=orm.BuildTypedInsert("postgresql",e,types,values);
+    const values:Map<string,Orm.TypedValue> = Map.New();
+    values.Set("name",Orm.NullValue());
+    const invalid=Orm.BuildTypedInsert("postgresql",e,types,values);
     Assert(!invalid.Ok); AssertEq(invalid.Sql,""); AssertEq(invalid.Parameters.Len(),0);
-    values.Set("name",orm.TextValue("name\u{0000}end")); Assert(!orm.BuildTypedInsert("postgresql",e,types,values).Ok);
-    values.Set("name",orm.TextValue("ok")); values.Set("rank",orm.Int16Value(32768));
-    Assert(!orm.BuildTypedInsert("postgresql",e,types,values).Ok);
-    values.Set("rank",orm.Int16Value(32767)); values.Set("score",orm.Int32Value(2147483648));
-    Assert(!orm.BuildTypedInsert("postgresql",e,types,values).Ok);
-    values.Set("score",orm.Int32Value(2147483647)); values.Set("price",orm.DecimalValue("1e2"));
-    Assert(!orm.BuildTypedInsert("postgresql",e,types,values).Ok);
+    values.Set("name",Orm.TextValue("name\u{0000}end")); Assert(!Orm.BuildTypedInsert("postgresql",e,types,values).Ok);
+    values.Set("name",Orm.TextValue("ok")); values.Set("rank",Orm.Int16Value(32768));
+    Assert(!Orm.BuildTypedInsert("postgresql",e,types,values).Ok);
+    values.Set("rank",Orm.Int16Value(32767)); values.Set("score",Orm.Int32Value(2147483648));
+    Assert(!Orm.BuildTypedInsert("postgresql",e,types,values).Ok);
+    values.Set("score",Orm.Int32Value(2147483647)); values.Set("price",Orm.DecimalValue("1e2"));
+    Assert(!Orm.BuildTypedInsert("postgresql",e,types,values).Ok);
     const bad:[string]=["01.00","1234.00","1.0","+1.00","1.000",".10","-","NaN","-0.00"];
-    for i in 0..bad.Len() { values.Set("price",orm.DecimalValue(bad.Get(i))); Assert(!orm.BuildTypedInsert("postgresql",e,types,values).Ok); }
-    values.Set("price",orm.DecimalValue("999.99")); Assert(orm.BuildTypedInsert("postgresql",e,types,values).Ok);
-    types.Set("price",orm.TypeDecimal(2,2)); values.Set("price",orm.DecimalValue("0.99")); Assert(orm.BuildTypedInsert("mysql",e,types,values).Ok);
-    values.Set("price",orm.DecimalValue("1.00")); Assert(!orm.BuildTypedInsert("mysql",e,types,values).Ok);
-    types.Set("price",orm.TypeDecimal(3,4)); Assert(!orm.BuildTypedInsert("mysql",e,types,values).Ok);
-    types.Set("price",orm.TypeDecimal(5,2)); values.Set("price",orm.DecimalValue("0.00"));
-    types.Set("extra",orm.TypeText()); Assert(!orm.BuildTypedInsert("mysql",e,types,values).Ok);
+    for i in 0..bad.Len() { values.Set("price",Orm.DecimalValue(bad.Get(i))); Assert(!Orm.BuildTypedInsert("postgresql",e,types,values).Ok); }
+    values.Set("price",Orm.DecimalValue("999.99")); Assert(Orm.BuildTypedInsert("postgresql",e,types,values).Ok);
+    types.Set("price",Orm.TypeDecimal(2,2)); values.Set("price",Orm.DecimalValue("0.99")); Assert(Orm.BuildTypedInsert("mysql",e,types,values).Ok);
+    values.Set("price",Orm.DecimalValue("1.00")); Assert(!Orm.BuildTypedInsert("mysql",e,types,values).Ok);
+    types.Set("price",Orm.TypeDecimal(3,4)); Assert(!Orm.BuildTypedInsert("mysql",e,types,values).Ok);
+    types.Set("price",Orm.TypeDecimal(5,2)); values.Set("price",Orm.DecimalValue("0.00"));
+    types.Set("extra",Orm.TypeText()); Assert(!Orm.BuildTypedInsert("mysql",e,types,values).Ok);
 }
 
 @Test
 fn TypedParameterCountAndByteBudgetAreBounded() {
-    const e=orm.NewEntity("blob_table"); const types:Map<string,orm.BindingType> = Map.New();
-    const values:Map<string,orm.TypedValue> = Map.New();
+    const e=Orm.NewEntity("blob_table"); const types:Map<string,Orm.BindingType> = Map.New();
+    const values:Map<string,Orm.TypedValue> = Map.New();
     const buffer=Bytes.New(65536);
     for i in 0..9 {
-        const name="b"+ToString(i); e.AppendColumn(name,"BLOB",false,false,""); types.Set(name,orm.TypeBytes());
-        if (i<8) { values.Set(name,orm.BytesValue(buffer)); }
+        const name="b"+ToString(i); e.AppendColumn(name,"BLOB",false,false,""); types.Set(name,Orm.TypeBytes());
+        if (i<8) { values.Set(name,Orm.BytesValue(buffer)); }
     }
-    Assert(orm.BuildTypedInsert("mysql",e,types,values).Ok);
-    values.Set("b8",orm.BytesValue(buffer));
-    const invalid=orm.BuildTypedInsert("mysql",e,types,values);
+    Assert(Orm.BuildTypedInsert("mysql",e,types,values).Ok);
+    values.Set("b8",Orm.BytesValue(buffer));
+    const invalid=Orm.BuildTypedInsert("mysql",e,types,values);
     Assert(!invalid.Ok); AssertEq(invalid.Error,"typed_parameter_budget"); AssertEq(invalid.Parameters.Len(),0);
-    values.Clear(); values.Set("b0",orm.BytesValue(Bytes.New(65537)));
-    Assert(!orm.BuildTypedInsert("mysql",e,types,values).Ok);
-    const many=orm.NewEntity("many"); const schema:Map<string,orm.BindingType> = Map.New(); const parameters:Map<string,orm.TypedValue> = Map.New();
-    for i in 0..129 { const name="p"+ToString(i); many.AppendColumn(name,"INT",false,false,""); schema.Set(name,orm.TypeInt32()); parameters.Set(name,orm.Int32Value(i)); }
-    const excessive=orm.BuildTypedInsert("postgresql",many,schema,parameters);
+    values.Clear(); values.Set("b0",Orm.BytesValue(Bytes.New(65537)));
+    Assert(!Orm.BuildTypedInsert("mysql",e,types,values).Ok);
+    const many=Orm.NewEntity("many"); const schema:Map<string,Orm.BindingType> = Map.New(); const parameters:Map<string,Orm.TypedValue> = Map.New();
+    for i in 0..129 { const name="p"+ToString(i); many.AppendColumn(name,"INT",false,false,""); schema.Set(name,Orm.TypeInt32()); parameters.Set(name,Orm.Int32Value(i)); }
+    const excessive=Orm.BuildTypedInsert("postgresql",many,schema,parameters);
     Assert(!excessive.Ok); AssertEq(excessive.Error,"typed_parameter_count");
 }
 
 @Test
 fn PostgreSqlTemporalUuidDescriptorsAreExactAndDialectBound() {
-    const e=orm.NewEntity("match_records"); e.AppendColumn("id","UUID",true,true,""); e.AppendColumn("local_time","TIMESTAMP",false,true,""); e.AppendColumn("utc","TIMESTAMPTZ",false,false,"");
-    const schema:Map<string,orm.BindingType> = Map.New(); schema.Set("id",orm.TypePostgreSqlUuid()); schema.Set("local_time",orm.TypePostgreSqlTimestamp()); schema.Set("utc",orm.TypePostgreSqlTimestampWithTimeZone());
-    const raw=Crypto.HexDecodeBytes("00112233445566778899aabbccddeeff"); const id=orm.PostgreSqlUuidBytesValue(raw);
-    const values:Map<string,orm.TypedValue> = Map.New(); values.Set("id",id); values.Set("local_time",orm.PostgreSqlTimestampValue(-1)); values.Set("utc",orm.PostgreSqlTimestampWithTimeZoneValue(9007199254740993));
+    const e=Orm.NewEntity("match_records"); e.AppendColumn("id","UUID",true,true,""); e.AppendColumn("local_time","TIMESTAMP",false,true,""); e.AppendColumn("utc","TIMESTAMPTZ",false,false,"");
+    const schema:Map<string,Orm.BindingType> = Map.New(); schema.Set("id",Orm.TypePostgreSqlUuid()); schema.Set("local_time",Orm.TypePostgreSqlTimestamp()); schema.Set("utc",Orm.TypePostgreSqlTimestampWithTimeZone());
+    const raw=Crypto.HexDecodeBytes("00112233445566778899aabbccddeeff"); const id=Orm.PostgreSqlUuidBytesValue(raw);
+    const values:Map<string,Orm.TypedValue> = Map.New(); values.Set("id",id); values.Set("local_time",Orm.PostgreSqlTimestampValue(-1)); values.Set("utc",Orm.PostgreSqlTimestampWithTimeZoneValue(9007199254740993));
     raw[0]=255;
-    const plan=orm.BuildTypedInsert("postgresql",e,schema,values); Assert(plan.Ok); AssertEq(plan.Parameters.Len(),3);
+    const plan=Orm.BuildTypedInsert("postgresql",e,schema,values); Assert(plan.Ok); AssertEq(plan.Parameters.Len(),3);
     AssertEq(plan.Parameters.Get(0).Kind,"uuid"); AssertEq(Crypto.HexEncode(plan.Parameters.Get(0).Data),"00112233445566778899aabbccddeeff"); AssertEq(plan.Parameters.Get(1).Integer,-1); AssertEq(plan.Parameters.Get(2).Integer,9007199254740993);
     id.Data[0]=255; AssertEq(Crypto.HexEncode(plan.Parameters.Get(0).Data),"00112233445566778899aabbccddeeff");
-    const key=orm.PostgreSqlUuidValue("00112233-4455-6677-8899-AABBCCDDEEFF");
-    Assert(orm.BuildTypedFindByPk("postgresql",e,schema,key).Ok); Assert(!orm.BuildTypedFindByPk("mysql",e,schema,key).Ok); Assert(!orm.BuildTypedFindByPk("sqlite",e,schema,key).Ok);
-    values.Set("utc",orm.NullValue()); Assert(orm.BuildTypedInsert("postgresql",e,schema,values).Parameters.Get(2).IsNull);
-    values.Set("utc",orm.PostgreSqlTimestampValue(1)); Assert(!orm.BuildTypedInsert("postgresql",e,schema,values).Ok);
-    values.Set("utc",orm.PostgreSqlTimestampWithTimeZoneValue(9223371331200000000)); Assert(!orm.BuildTypedInsert("postgresql",e,schema,values).Ok);
-    values.Set("utc",orm.PostgreSqlTimestampWithTimeZoneValue(-211813488000000001)); Assert(!orm.BuildTypedInsert("postgresql",e,schema,values).Ok);
-    values.Set("utc",orm.PostgreSqlTimestampWithTimeZoneValue(-211813488000000000)); Assert(orm.BuildTypedInsert("postgresql",e,schema,values).Ok);
-    for invalid in ["","00112233445566778899aabbccddeeff","00112233-4455-6677-8899-aabbccddeefg","00112233_4455-6677-8899-aabbccddeeff"] { Assert(!orm.BuildTypedDelete("postgresql",e,schema,orm.PostgreSqlUuidValue(invalid)).Ok); }
-    Assert(!orm.BuildTypedDelete("postgresql",e,schema,orm.PostgreSqlUuidBytesValue(Bytes.New(15))).Ok);
-    Assert(!orm.BuildTypedDelete("postgresql",e,schema,orm.NullValue()).Ok);
-    values.Set("local_time",orm.NullValue()); Assert(!orm.BuildTypedInsert("postgresql",e,schema,values).Ok);
+    const key=Orm.PostgreSqlUuidValue("00112233-4455-6677-8899-AABBCCDDEEFF");
+    Assert(Orm.BuildTypedFindByPk("postgresql",e,schema,key).Ok); Assert(!Orm.BuildTypedFindByPk("mysql",e,schema,key).Ok); Assert(!Orm.BuildTypedFindByPk("sqlite",e,schema,key).Ok);
+    values.Set("utc",Orm.NullValue()); Assert(Orm.BuildTypedInsert("postgresql",e,schema,values).Parameters.Get(2).IsNull);
+    values.Set("utc",Orm.PostgreSqlTimestampValue(1)); Assert(!Orm.BuildTypedInsert("postgresql",e,schema,values).Ok);
+    values.Set("utc",Orm.PostgreSqlTimestampWithTimeZoneValue(9223371331200000000)); Assert(!Orm.BuildTypedInsert("postgresql",e,schema,values).Ok);
+    values.Set("utc",Orm.PostgreSqlTimestampWithTimeZoneValue(-211813488000000001)); Assert(!Orm.BuildTypedInsert("postgresql",e,schema,values).Ok);
+    values.Set("utc",Orm.PostgreSqlTimestampWithTimeZoneValue(-211813488000000000)); Assert(Orm.BuildTypedInsert("postgresql",e,schema,values).Ok);
+    for invalid in ["","00112233445566778899aabbccddeeff","00112233-4455-6677-8899-aabbccddeefg","00112233_4455-6677-8899-aabbccddeeff"] { Assert(!Orm.BuildTypedDelete("postgresql",e,schema,Orm.PostgreSqlUuidValue(invalid)).Ok); }
+    Assert(!Orm.BuildTypedDelete("postgresql",e,schema,Orm.PostgreSqlUuidBytesValue(Bytes.New(15))).Ok);
+    Assert(!Orm.BuildTypedDelete("postgresql",e,schema,Orm.NullValue()).Ok);
+    values.Set("local_time",Orm.NullValue()); Assert(!Orm.BuildTypedInsert("postgresql",e,schema,values).Ok);
 }

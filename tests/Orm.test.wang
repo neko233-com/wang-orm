@@ -1,17 +1,17 @@
-import "../src/lib.wang" as orm;
+import "../src/Lib.wang" as Orm;
 
-fn UserEntity() -> orm.Entity {
-    var e = orm.NewEntity("users");
-    e = orm.AddColumn(e, "id", "BIGINT", true, true, "");
-    e = orm.AddColumn(e, "name", "TEXT", false, true, "");
-    e = orm.AddColumn(e, "hp", "INT", false, true, "100");
+fn UserEntity() -> Orm.Entity {
+    var e = Orm.NewEntity("users");
+    e = Orm.AddColumn(e, "id", "BIGINT", true, true, "");
+    e = Orm.AddColumn(e, "name", "TEXT", false, true, "");
+    e = Orm.AddColumn(e, "hp", "INT", false, true, "100");
     return e;
 }
 
 @Test
 fn creates_table_ddl() {
     const e = UserEntity();
-    AssertEq(orm.CreateTableSql(e), "CREATE TABLE IF NOT EXISTS users (id BIGINT PRIMARY KEY, name TEXT NOT NULL, hp INT NOT NULL DEFAULT 100);");
+    AssertEq(Orm.CreateTableSql(e), "CREATE TABLE IF NOT EXISTS users (id BIGINT PRIMARY KEY, name TEXT NOT NULL, hp INT NOT NULL DEFAULT 100);");
 }
 
 @Test
@@ -20,40 +20,40 @@ fn inserts_only_supplied_columns_and_quotes_safely() {
     const v: Map<string, string> = Map.New();
     v.Set("id", "7");
     v.Set("name", "O'Brien");
-    AssertEq(orm.InsertSql(e, v), "INSERT INTO users (id, name) VALUES (7, 'O''Brien');");
+    AssertEq(Orm.InsertSql(e, v), "INSERT INTO users (id, name) VALUES (7, 'O''Brien');");
     const v2: Map<string, string> = Map.New();
     v2.Set("hp", "42");
-    AssertEq(orm.InsertSql(e, v2), "INSERT INTO users (hp) VALUES (42);");
+    AssertEq(Orm.InsertSql(e, v2), "INSERT INTO users (hp) VALUES (42);");
 }
 
 @Test
 fn selects_find_updates_and_deletes() {
     const e = UserEntity();
-    AssertEq(orm.SelectSql(e, ""), "SELECT id, name, hp FROM users;");
-    AssertEq(orm.SelectSql(e, "hp > 10"), "SELECT id, name, hp FROM users WHERE hp > 10;");
-    AssertEq(orm.FindByPkSql(e, "7"), "SELECT id, name, hp FROM users WHERE id = 7;");
+    AssertEq(Orm.SelectSql(e, ""), "SELECT id, name, hp FROM users;");
+    AssertEq(Orm.SelectSql(e, "hp > 10"), "SELECT id, name, hp FROM users WHERE hp > 10;");
+    AssertEq(Orm.FindByPkSql(e, "7"), "SELECT id, name, hp FROM users WHERE id = 7;");
     const v: Map<string, string> = Map.New();
     v.Set("name", "neko");
     v.Set("hp", "80");
-    AssertEq(orm.UpdateSql(e, "7", v), "UPDATE users SET name = 'neko', hp = 80 WHERE id = 7;");
-    AssertEq(orm.DeleteSql(e, "7"), "DELETE FROM users WHERE id = 7;");
+    AssertEq(Orm.UpdateSql(e, "7", v), "UPDATE users SET name = 'neko', hp = 80 WHERE id = 7;");
+    AssertEq(Orm.DeleteSql(e, "7"), "DELETE FROM users WHERE id = 7;");
 }
 
 @Test
 fn add_only_migration_creates_and_adds_without_dropping() {
-    var old_e = orm.NewEntity("users");
-    old_e = orm.AddColumn(old_e, "id", "BIGINT", true, true, "");
-    old_e = orm.AddColumn(old_e, "legacy", "TEXT", false, false, "");
-    const old_tables: List<orm.Entity> = List.New();
+    var old_e = Orm.NewEntity("users");
+    old_e = Orm.AddColumn(old_e, "id", "BIGINT", true, true, "");
+    old_e = Orm.AddColumn(old_e, "legacy", "TEXT", false, false, "");
+    const old_tables: List<Orm.Entity> = List.New();
     old_tables.Push(old_e);
     var want = UserEntity();
-    want = orm.AddColumn(want, "email", "TEXT", false, false, "");
-    const desired: List<orm.Entity> = List.New();
+    want = Orm.AddColumn(want, "email", "TEXT", false, false, "");
+    const desired: List<Orm.Entity> = List.New();
     desired.Push(want);
-    var new_e = orm.NewEntity("guilds");
-    new_e = orm.AddColumn(new_e, "id", "BIGINT", true, true, "");
+    var new_e = Orm.NewEntity("guilds");
+    new_e = Orm.AddColumn(new_e, "id", "BIGINT", true, true, "");
     desired.Push(new_e);
-    const m = orm.PlanAddOnly(old_tables, desired);
+    const m = Orm.PlanAddOnly(old_tables, desired);
     AssertEq(m.Sql.Len(), 4);
     AssertEq(m.Sql.Get(0), "ALTER TABLE users ADD COLUMN name TEXT NOT NULL;");
     AssertEq(m.Sql.Get(1), "ALTER TABLE users ADD COLUMN hp INT NOT NULL DEFAULT 100;");
@@ -63,16 +63,16 @@ fn add_only_migration_creates_and_adds_without_dropping() {
 
 @Test
 fn migration_warns_on_type_drift_and_table_creation() {
-    var have = orm.NewEntity("users");
-    have = orm.AddColumn(have, "id", "BIGINT", true, true, "");
-    const old_tables: List<orm.Entity> = List.New();
+    var have = Orm.NewEntity("users");
+    have = Orm.AddColumn(have, "id", "BIGINT", true, true, "");
+    const old_tables: List<Orm.Entity> = List.New();
     old_tables.Push(have);
-    var want = orm.NewEntity("users");
-    want = orm.AddColumn(want, "id", "INT", true, true, "");
-    want = orm.AddColumn(want, "email", "TEXT", false, false, "");
-    const desired: List<orm.Entity> = List.New();
+    var want = Orm.NewEntity("users");
+    want = Orm.AddColumn(want, "id", "INT", true, true, "");
+    want = Orm.AddColumn(want, "email", "TEXT", false, false, "");
+    const desired: List<Orm.Entity> = List.New();
     desired.Push(want);
-    const m = orm.PlanAddOnly(old_tables, desired);
+    const m = Orm.PlanAddOnly(old_tables, desired);
     AssertEq(m.Sql.Len(), 1);
     Assert(m.Sql.Get(0).Contains("ADD COLUMN email"));
     Assert(m.Warnings.Get(0).Contains("differs"));
@@ -80,14 +80,14 @@ fn migration_warns_on_type_drift_and_table_creation() {
 
 @Test
 fn session_logs_crud_and_raw_sql() {
-    const s = orm.OpenSession("PostgreSQL");
+    const s = Orm.OpenSession("PostgreSQL");
     const e = UserEntity();
     const v: Map<string, string> = Map.New();
     v.Set("id", "1");
     v.Set("name", "a");
-    orm.ExecCreate(s, e);
-    orm.ExecInsert(s, e, v);
-    orm.Raw(s, "BEGIN;");
+    Orm.ExecCreate(s, e);
+    Orm.ExecInsert(s, e, v);
+    Orm.Raw(s, "BEGIN;");
     AssertEq(s.Dialect, "postgresql");
     AssertEq(s.Log.Len(), 3);
     Assert(s.Log.Get(0).StartsWith("CREATE TABLE"));
@@ -97,26 +97,26 @@ fn session_logs_crud_and_raw_sql() {
 
 @Test
 fn ddl_helpers_and_session_migration() {
-    var e = orm.NewEntity("users");
-    e = orm.AddColumn(e, "id", "BIGINT", true, false, "");
-    e = orm.AddColumn(e, "email", "TEXT", false, false, "");
+    var e = Orm.NewEntity("users");
+    e = Orm.AddColumn(e, "id", "BIGINT", true, false, "");
+    e = Orm.AddColumn(e, "email", "TEXT", false, false, "");
     const cols: List<string> = List.New();
     cols.Push("email");
-    AssertEq(orm.DropColumnSql("users", "legacy"), "ALTER TABLE users DROP COLUMN legacy;");
-    AssertEq(orm.DropTableSql(e), "DROP TABLE IF EXISTS users;");
-    AssertEq(orm.CreateIndexSql(e, "idx_email", cols, true), "CREATE UNIQUE INDEX IF NOT EXISTS idx_email ON users (email);");
-    AssertEq(orm.CountSql(e, "email = 'a'"), "SELECT COUNT(*) FROM users WHERE email = 'a';");
-    AssertEq(orm.SelectPageSql(e, "", "id DESC", 10, 20), "SELECT id, email FROM users ORDER BY id DESC LIMIT 10 OFFSET 20;");
-    AssertEq(orm.SelectPageSql(e, "id > 1", "", 0, 0), "SELECT id, email FROM users WHERE id > 1;");
-    const s = orm.OpenSession("POSTGRES");
-    var want = orm.NewEntity("users");
-    want = orm.AddColumn(want, "id", "BIGINT", true, false, "");
-    want = orm.AddColumn(want, "name", "TEXT", false, true, "''");
-    const existing: List<orm.Entity> = List.New();
-    const desired: List<orm.Entity> = List.New();
+    AssertEq(Orm.DropColumnSql("users", "legacy"), "ALTER TABLE users DROP COLUMN legacy;");
+    AssertEq(Orm.DropTableSql(e), "DROP TABLE IF EXISTS users;");
+    AssertEq(Orm.CreateIndexSql(e, "idx_email", cols, true), "CREATE UNIQUE INDEX IF NOT EXISTS idx_email ON users (email);");
+    AssertEq(Orm.CountSql(e, "email = 'a'"), "SELECT COUNT(*) FROM users WHERE email = 'a';");
+    AssertEq(Orm.SelectPageSql(e, "", "id DESC", 10, 20), "SELECT id, email FROM users ORDER BY id DESC LIMIT 10 OFFSET 20;");
+    AssertEq(Orm.SelectPageSql(e, "id > 1", "", 0, 0), "SELECT id, email FROM users WHERE id > 1;");
+    const s = Orm.OpenSession("POSTGRES");
+    var want = Orm.NewEntity("users");
+    want = Orm.AddColumn(want, "id", "BIGINT", true, false, "");
+    want = Orm.AddColumn(want, "name", "TEXT", false, true, "''");
+    const existing: List<Orm.Entity> = List.New();
+    const desired: List<Orm.Entity> = List.New();
     desired.Push(want);
-    const m = orm.PlanAddOnly(existing, desired);
-    const ran = orm.ExecMigration(s, m);
+    const m = Orm.PlanAddOnly(existing, desired);
+    const ran = Orm.ExecMigration(s, m);
     AssertEq(ran.Len(), 1);
     AssertEq(s.Log.Len(), 1);
     Assert(ran.Get(0).Contains("CREATE TABLE IF NOT EXISTS users"));
@@ -128,20 +128,20 @@ fn BoundStatementsPreserveValueBytesAndParameterOrder() {
     var values: Map<string, string> = Map.New();
     values.Set("hp", "00042");
     values.Set("name", r#"O'Brien\'; DROP TABLE users;--茶"#);
-    var insert = orm.BuildBoundInsert("postgresql", entity, values);
+    var insert = Orm.BuildBoundInsert("postgresql", entity, values);
     Assert(insert.Ok);
     AssertEq(insert.Sql, "INSERT INTO \"users\" (\"name\", \"hp\") VALUES ($1, $2);");
     AssertEq(insert.Parameters.Get(0), values.Get("name"));
     AssertEq(insert.Parameters.Get(1), "00042");
-    var update = orm.BuildBoundUpdate("mysql", entity, "0007", values);
+    var update = Orm.BuildBoundUpdate("mysql", entity, "0007", values);
     Assert(update.Ok);
     AssertEq(update.Sql, "UPDATE `users` SET `name` = ?, `hp` = ? WHERE `id` = ?;");
     AssertEq(update.Parameters.Get(2), "0007");
-    var find = orm.BuildBoundFindByPk("sqlite", entity, "x' OR 1=1");
+    var find = Orm.BuildBoundFindByPk("sqlite", entity, "x' OR 1=1");
     Assert(find.Ok);
     AssertEq(find.Sql, "SELECT \"id\", \"name\", \"hp\" FROM \"users\" WHERE \"id\" = ?;");
     AssertEq(find.Parameters.Get(0), "x' OR 1=1");
-    var remove = orm.BuildBoundDelete("postgresql", entity, "α");
+    var remove = Orm.BuildBoundDelete("postgresql", entity, "α");
     AssertEq(remove.Sql, "DELETE FROM \"users\" WHERE \"id\" = $1;");
     AssertEq(remove.Parameters.Get(0), "α");
 }
@@ -150,35 +150,35 @@ fn BoundStatementsPreserveValueBytesAndParameterOrder() {
 fn BoundMetadataAndUnsafeInputRejected() {
     var entity = UserEntity();
     var values: Map<string, string> = Map.New();
-    Assert(!orm.BuildBoundInsert("sqlite", entity, values).Ok);
+    Assert(!Orm.BuildBoundInsert("sqlite", entity, values).Ok);
     values.Set("unknown", "x");
-    Assert(!orm.BuildBoundInsert("sqlite", entity, values).Ok);
+    Assert(!Orm.BuildBoundInsert("sqlite", entity, values).Ok);
     var keyValues: Map<string, string> = Map.New();
     keyValues.Set("id", "1");
-    Assert(!orm.BuildBoundUpdate("mysql", entity, "2", keyValues).Ok);
-    Assert(!orm.BuildBoundDelete("unrecognized", entity, "1").Ok);
-    var malicious = orm.NewEntity("users;DROP TABLE users");
-    malicious = orm.AddColumn(malicious, "id", "INT", true, true, "");
-    Assert(!orm.BuildBoundDelete("sqlite", malicious, "1").Ok);
-    var duplicate = orm.NewEntity("users");
-    duplicate = orm.AddColumn(duplicate, "id", "INT", true, true, "");
-    duplicate = orm.AddColumn(duplicate, "ID", "INT", false, true, "");
-    Assert(!orm.BuildBoundDelete("mysql", duplicate, "1").Ok);
-    var absent = orm.NewEntity("users");
-    absent = orm.AddColumn(absent, "id", "INT", false, true, "");
-    Assert(!orm.BuildBoundDelete("sqlite", absent, "1").Ok);
-    var composite = orm.NewEntity("users");
-    composite = orm.AddColumn(composite, "id", "INT", true, true, "");
-    composite = orm.AddColumn(composite, "tenant", "INT", true, true, "");
-    Assert(!orm.BuildBoundFindByPk("postgresql", composite, "1").Ok);
+    Assert(!Orm.BuildBoundUpdate("mysql", entity, "2", keyValues).Ok);
+    Assert(!Orm.BuildBoundDelete("unrecognized", entity, "1").Ok);
+    var malicious = Orm.NewEntity("users;DROP TABLE users");
+    malicious = Orm.AddColumn(malicious, "id", "INT", true, true, "");
+    Assert(!Orm.BuildBoundDelete("sqlite", malicious, "1").Ok);
+    var duplicate = Orm.NewEntity("users");
+    duplicate = Orm.AddColumn(duplicate, "id", "INT", true, true, "");
+    duplicate = Orm.AddColumn(duplicate, "ID", "INT", false, true, "");
+    Assert(!Orm.BuildBoundDelete("mysql", duplicate, "1").Ok);
+    var absent = Orm.NewEntity("users");
+    absent = Orm.AddColumn(absent, "id", "INT", false, true, "");
+    Assert(!Orm.BuildBoundDelete("sqlite", absent, "1").Ok);
+    var composite = Orm.NewEntity("users");
+    composite = Orm.AddColumn(composite, "id", "INT", true, true, "");
+    composite = Orm.AddColumn(composite, "tenant", "INT", true, true, "");
+    Assert(!Orm.BuildBoundFindByPk("postgresql", composite, "1").Ok);
 }
 
 @Test
 fn MetadataOwnerBuilderAndDetachedLegacyReturn() {
-    const entity=orm.NewEntity("player");
+    const entity=Orm.NewEntity("player");
     entity.AppendColumn("id","INT",true,true,"");
     AssertEq(entity.Columns.Len(),1);
-    const legacy=orm.AddColumn(entity,"name","TEXT",false,true,"");
+    const legacy=Orm.AddColumn(entity,"name","TEXT",false,true,"");
     AssertEq(entity.Columns.Len(),2);
     AssertEq(legacy.Columns.Len(),2);
     legacy.Columns.Get(0).Name="detached";

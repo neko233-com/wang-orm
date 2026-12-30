@@ -7,9 +7,9 @@ scratch=$(mktemp -d /tmp/wang-orm-pg-temporal.XXXXXX); cid=""
 cleanup(){ if [[ -n "$cid" ]] && [[ $(docker --context kiri inspect --format '{{index .Config.Labels "wang.fixture"}}' "$cid" 2>/dev/null || true) == orm-pg-temporal ]]; then docker --context kiri stop --time 3 "$cid" >/dev/null 2>&1 || true; fi; rm -rf -- "$scratch"; }
 trap cleanup EXIT HUP INT TERM
 cp src/Lib.wang "$scratch/Orm.wang"
-git -C "$workspace/wang-pg" show 1e58cdfd97db51c6b47eac2785d0862d9c297c1d:src/lib.wang > "$scratch/Pg.wang"
-sed -e 's/^import orm;/import "Orm.wang" as orm;/' -e 's/^import pg;/import "Pg.wang" as pg;/' postgresql/src/Lib.wang > "$scratch/PgOrm.wang"
-sed -e 's/^import orm;/import "Orm.wang" as orm;/' -e 's/^import pg;/import "Pg.wang" as pg;/' -e 's/^import adapter;/import "PgOrm.wang" as adapter;/' integration/PgTemporalCrud.wang > "$scratch/Main.wang"
+git -C "$workspace/wang-pg" show 96b3be1fa13fda1749f8262560411a26917636fb:src/Lib.wang > "$scratch/Pg.wang"
+sed -e 's/^import Orm;/import "Orm.wang" as Orm;/' -e 's/^import Pg;/import "Pg.wang" as Pg;/' postgresql/src/Lib.wang > "$scratch/PgOrm.wang"
+sed -e 's/^import Orm;/import "Orm.wang" as Orm;/' -e 's/^import Pg;/import "Pg.wang" as Pg;/' -e 's/^import OrmAdapter;/import "PgOrm.wang" as OrmAdapter;/' integration/PgTemporalCrud.wang > "$scratch/Main.wang"
 "$compiler" check "$scratch/Main.wang" --ownership
 "$compiler" build-bin "$scratch/Main.wang" --no-plugins -o "$scratch/native"
 secret=$(openssl rand -hex 24)

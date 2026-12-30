@@ -64,3 +64,5 @@ MariaDB11.8.10 Mac VM/native CRUD/回滚、独立 SQL 精确两行，
 含DECIMAL65,38、UTF8、NUL/非UTF8 BLOB、空及NULL，实际
 schema/布尔2/多影响行拒绝。驱动794936c；无远程/TLS/生产全平台
 结论，见 mysql/README.md。
+
+Canonical PascalCase current source: `Orm`, `Pg`, `Mysql`, explicit `OrmAdapter` for one selected driver child. Preserve Git origin/subdir and exact application pins; no retired alias. Current PG96b3be1 and MySQLdd07b3 exact source, strict retirement19f2689 CWANG=0 primary VM15/15 root + adapter4/4 each and independent local PG/MySQL wire shape VM/native actual. Root API88/15 regenerated, no live DB qualification. Historical receipts stay version-bound.

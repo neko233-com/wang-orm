@@ -6,10 +6,10 @@ cd "$(dirname "$0")/..";root="$PWD"; workspace="${WANG_DRIVER_WORKSPACE:-$(dirna
 scratch=$(mktemp -d /tmp/wang-orm-mysql-crud.XXXXXX);cid=""
 cleanup(){ if [[ -n "$cid" ]] && [[ $(docker --context kiri inspect --format '{{index .Config.Labels "wang.fixture"}}' "$cid" 2>/dev/null || true) == orm-mysql-crud ]];then docker --context kiri stop --time 3 "$cid" >/dev/null 2>&1||true;fi;rm -rf -- "$scratch"; }
 trap cleanup EXIT HUP INT TERM
-cp src/lib.wang "$scratch/Orm.wang"
-git -C "$workspace/wang-mysql" show 794936c61e7c1a569bf3a226e9af54ad4202200d:src/lib.wang > "$scratch/Mysql.wang"
-sed -e 's/^import orm;/import "Orm.wang" as orm;/' -e 's/^import mysql;/import "Mysql.wang" as mysql;/' mysql/src/Lib.wang > "$scratch/MyOrm.wang"
-sed -e 's/^import orm;/import "Orm.wang" as orm;/' -e 's/^import mysql;/import "Mysql.wang" as mysql;/' -e 's/^import adapter;/import "MyOrm.wang" as adapter;/' integration/MysqlTypedCrud.wang > "$scratch/Main.wang"
+cp src/Lib.wang "$scratch/Orm.wang"
+git -C "$workspace/wang-mysql" show dd07b34505df66126bf9314dad8a6205e20f7c27:src/Lib.wang > "$scratch/Mysql.wang"
+sed -e 's/^import Orm;/import "Orm.wang" as Orm;/' -e 's/^import Mysql;/import "Mysql.wang" as Mysql;/' mysql/src/Lib.wang > "$scratch/MyOrm.wang"
+sed -e 's/^import Orm;/import "Orm.wang" as Orm;/' -e 's/^import Mysql;/import "Mysql.wang" as Mysql;/' -e 's/^import OrmAdapter;/import "MyOrm.wang" as OrmAdapter;/' integration/MysqlTypedCrud.wang > "$scratch/Main.wang"
 "$compiler" check "$scratch/Main.wang" --ownership
 "$compiler" build-bin "$scratch/Main.wang" --no-plugins -o "$scratch/native"
 secret=$(openssl rand -hex 24)

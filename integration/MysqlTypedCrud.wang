@@ -1,37 +1,37 @@
 // Synthetic isolated MariaDB only; schema created by independent CLI.
-import orm;
-import mysql;
-import adapter;
-fn Entity()->orm.Entity{
-    const e=orm.NewEntity("orm_live");e.AppendColumn("id","BIGINT",true,true,"");e.AppendColumn("rank_value","SMALLINT",false,true,"");e.AppendColumn("score","INT",false,false,"");e.AppendColumn("active","BOOLEAN",false,true,"");e.AppendColumn("name","VARCHAR(80)",false,true,"");e.AppendColumn("price","DECIMAL(65,38)",false,true,"");e.AppendColumn("payload","BLOB",false,true,"");e.AppendColumn("optional_raw","BLOB",false,false,"");e.AppendColumn("empty_text","VARCHAR(20)",false,false,"");return e;
+import Orm;
+import Mysql;
+import OrmAdapter;
+fn Entity()->Orm.Entity{
+    const e=Orm.NewEntity("orm_live");e.AppendColumn("id","BIGINT",true,true,"");e.AppendColumn("rank_value","SMALLINT",false,true,"");e.AppendColumn("score","INT",false,false,"");e.AppendColumn("active","BOOLEAN",false,true,"");e.AppendColumn("name","VARCHAR(80)",false,true,"");e.AppendColumn("price","DECIMAL(65,38)",false,true,"");e.AppendColumn("payload","BLOB",false,true,"");e.AppendColumn("optional_raw","BLOB",false,false,"");e.AppendColumn("empty_text","VARCHAR(20)",false,false,"");return e;
 }
-fn Schema()->Map<string,orm.BindingType>{
-    const s:Map<string,orm.BindingType> = Map.New();s.Set("id",orm.TypeInt64());s.Set("rank_value",orm.TypeInt16());s.Set("score",orm.TypeInt32());s.Set("active",orm.TypeBoolean());s.Set("name",orm.TypeText());s.Set("price",orm.TypeDecimal(65,38));s.Set("payload",orm.TypeBytes());s.Set("optional_raw",orm.TypeBytes());s.Set("empty_text",orm.TypeText());return s;
+fn Schema()->Map<string,Orm.BindingType>{
+    const s:Map<string,Orm.BindingType> = Map.New();s.Set("id",Orm.TypeInt64());s.Set("rank_value",Orm.TypeInt16());s.Set("score",Orm.TypeInt32());s.Set("active",Orm.TypeBoolean());s.Set("name",Orm.TypeText());s.Set("price",Orm.TypeDecimal(65,38));s.Set("payload",Orm.TypeBytes());s.Set("optional_raw",Orm.TypeBytes());s.Set("empty_text",Orm.TypeText());return s;
 }
 fn main(){
     const args=Os.Args();AssertEq(args.Len(),3);const addr="127.0.0.1:"+args[0];const password=args[1];const lane=args[2];var id:int64=1;if(lane=="native"){id=2;}
-    const session=mysql.ConnectLocalNative(addr,"root",password,"wang",2500,65536);Assert(session.Connected);
-    const e=Entity();const schema=Schema();const key=orm.Int64Value(id);
+    const session=Mysql.ConnectLocalNative(addr,"root",password,"wang",2500,65536);Assert(session.Connected);
+    const e=Entity();const schema=Schema();const key=Orm.Int64Value(id);
     const large="-123456789012345678901234567.12345678901234567890123456789012345678";
-    const values:Map<string,orm.TypedValue> = Map.New();
-    values.Set("id",key);values.Set("rank_value",orm.Int16Value(-32768));values.Set("score",orm.NullValue());values.Set("active",orm.BooleanValue(true));values.Set("name",orm.TextValue(r#"O'Brien;--茶"#));values.Set("price",orm.DecimalValue(large));values.Set("payload",orm.BytesValue(Crypto.HexDecodeBytes("00ff78")));values.Set("optional_raw",orm.NullValue());values.Set("empty_text",orm.NullValue());
-    Assert(session.Begin().Ok);const inserted=adapter.Insert(session,e,schema,values);if(!inserted.Ok){Io.Println(inserted.Error);}Assert(inserted.Ok&&inserted.Affected==1);
-    const initial=adapter.FindByPk(session,e,schema,key);if(!initial.Ok){Io.Println(initial.Error);}Assert(initial.Ok&&initial.Rows.Len()==1);
+    const values:Map<string,Orm.TypedValue> = Map.New();
+    values.Set("id",key);values.Set("rank_value",Orm.Int16Value(-32768));values.Set("score",Orm.NullValue());values.Set("active",Orm.BooleanValue(true));values.Set("name",Orm.TextValue(r#"O'Brien;--茶"#));values.Set("price",Orm.DecimalValue(large));values.Set("payload",Orm.BytesValue(Crypto.HexDecodeBytes("00ff78")));values.Set("optional_raw",Orm.NullValue());values.Set("empty_text",Orm.NullValue());
+    Assert(session.Begin().Ok);const inserted=OrmAdapter.Insert(session,e,schema,values);if(!inserted.Ok){Io.Println(inserted.Error);}Assert(inserted.Ok&&inserted.Affected==1);
+    const initial=OrmAdapter.FindByPk(session,e,schema,key);if(!initial.Ok){Io.Println(initial.Error);}Assert(initial.Ok&&initial.Rows.Len()==1);
     const row=initial.Rows.Get(0);AssertEq(row.Get(0).Integer,id);AssertEq(row.Get(1).Integer,-32768);AssertEq(row.Get(2).Kind,"null");AssertEq(row.Get(3).Integer,1);AssertEq(row.Get(4).Text,r#"O'Brien;--茶"#);AssertEq(row.Get(5).Text,large);AssertEq(Crypto.HexEncode(row.Get(6).Data),"00ff78");AssertEq(row.Get(7).Kind,"null");AssertEq(row.Get(8).Kind,"null");
-    const updates:Map<string,orm.TypedValue> = Map.New();updates.Set("score",orm.Int32Value(-2147483648));updates.Set("active",orm.BooleanValue(false));updates.Set("payload",orm.BytesValue(Bytes.New(0)));updates.Set("optional_raw",orm.BytesValue(Crypto.HexDecodeBytes("00ff")));updates.Set("empty_text",orm.TextValue(""));
-    const changed=adapter.Update(session,e,schema,key,updates);Assert(changed.Ok&&changed.Affected==1);
-    const found=adapter.FindByPk(session,e,schema,key);Assert(found.Ok&&found.Rows.Len()==1);
+    const updates:Map<string,Orm.TypedValue> = Map.New();updates.Set("score",Orm.Int32Value(-2147483648));updates.Set("active",Orm.BooleanValue(false));updates.Set("payload",Orm.BytesValue(Bytes.New(0)));updates.Set("optional_raw",Orm.BytesValue(Crypto.HexDecodeBytes("00ff")));updates.Set("empty_text",Orm.TextValue(""));
+    const changed=OrmAdapter.Update(session,e,schema,key,updates);Assert(changed.Ok&&changed.Affected==1);
+    const found=OrmAdapter.FindByPk(session,e,schema,key);Assert(found.Ok&&found.Rows.Len()==1);
     const updated=found.Rows.Get(0);AssertEq(updated.Get(2).Integer,-2147483648);AssertEq(updated.Get(3).Integer,0);AssertEq(updated.Get(5).Text,large);AssertEq(updated.Get(6).Kind,"bytes");AssertEq(updated.Get(6).Data.Len(),0);AssertEq(Crypto.HexEncode(updated.Get(7).Data),"00ff");AssertEq(updated.Get(8).Kind,"string");AssertEq(updated.Get(8).Text,"");
     Assert(session.Commit().Ok);
-    Assert(session.Begin().Ok);const removed=adapter.Delete(session,e,schema,key);Assert(removed.Ok&&removed.Affected==1);const absent=adapter.FindByPk(session,e,schema,key);Assert(absent.Ok&&absent.Rows.Len()==0);Assert(session.Rollback().Ok);Assert(adapter.FindByPk(session,e,schema,key).Rows.Len()==1);
-    updates.Set("rank_value",orm.Int16Value(32768));const invalid=adapter.Update(session,e,schema,key,updates);Assert(!invalid.Ok&&!invalid.UnknownOutcome&&session.Connected);
-    const pgOnly=Schema();pgOnly.Set("score",orm.TypePostgreSqlTimestamp());const rejected=adapter.FindByPk(session,e,pgOnly,key);Assert(!rejected.Ok&&!rejected.UnknownOutcome&&session.Connected);
-    const wrong=Schema();wrong.Set("id",orm.TypeInt32());const bad=adapter.FindByPk(session,e,wrong,orm.Int32Value(id));Assert(!bad.Ok&&bad.UnknownOutcome&&!session.Connected&&bad.Rows.Len()==0);AssertEq(bad.Error,"orm_unexpected_result_type");
-    const mismatch=mysql.ConnectLocalNative(addr,"root",password,"wang",2500,65536);Assert(mismatch.Connected);
+    Assert(session.Begin().Ok);const removed=OrmAdapter.Delete(session,e,schema,key);Assert(removed.Ok&&removed.Affected==1);const absent=OrmAdapter.FindByPk(session,e,schema,key);Assert(absent.Ok&&absent.Rows.Len()==0);Assert(session.Rollback().Ok);Assert(OrmAdapter.FindByPk(session,e,schema,key).Rows.Len()==1);
+    updates.Set("rank_value",Orm.Int16Value(32768));const invalid=OrmAdapter.Update(session,e,schema,key,updates);Assert(!invalid.Ok&&!invalid.UnknownOutcome&&session.Connected);
+    const pgOnly=Schema();pgOnly.Set("score",Orm.TypePostgreSqlTimestamp());const rejected=OrmAdapter.FindByPk(session,e,pgOnly,key);Assert(!rejected.Ok&&!rejected.UnknownOutcome&&session.Connected);
+    const wrong=Schema();wrong.Set("id",Orm.TypeInt32());const bad=OrmAdapter.FindByPk(session,e,wrong,Orm.Int32Value(id));Assert(!bad.Ok&&bad.UnknownOutcome&&!session.Connected&&bad.Rows.Len()==0);AssertEq(bad.Error,"orm_unexpected_result_type");
+    const mismatch=Mysql.ConnectLocalNative(addr,"root",password,"wang",2500,65536);Assert(mismatch.Connected);
     // Actual non-boolean TINYINT(1) row produced by trusted fixture setup, not an ORM coercion.
-    const wrongBool=adapter.FindByPk(mismatch,e,schema,orm.Int64Value(99));Assert(!wrongBool.Ok&&wrongBool.UnknownOutcome&&!mismatch.Connected&&wrongBool.Rows.Len()==0);AssertEq(wrongBool.Error,"orm_unexpected_result_value");
-    const cardinal=mysql.ConnectLocalNative(addr,"root",password,"wang",2500,65536);Assert(cardinal.Connected);
-    const fake=orm.NewEntity("orm_nonunique");fake.AppendColumn("id","BIGINT",true,true,"");const fs:Map<string,orm.BindingType> = Map.New();fs.Set("id",orm.TypeInt64());
-    const unexpected=adapter.Delete(cardinal,fake,fs,key);Assert(!unexpected.Ok&&unexpected.UnknownOutcome&&!cardinal.Connected&&unexpected.Affected==2);AssertEq(unexpected.Error,"orm_unexpected_affected_rows");
+    const wrongBool=OrmAdapter.FindByPk(mismatch,e,schema,Orm.Int64Value(99));Assert(!wrongBool.Ok&&wrongBool.UnknownOutcome&&!mismatch.Connected&&wrongBool.Rows.Len()==0);AssertEq(wrongBool.Error,"orm_unexpected_result_value");
+    const cardinal=Mysql.ConnectLocalNative(addr,"root",password,"wang",2500,65536);Assert(cardinal.Connected);
+    const fake=Orm.NewEntity("orm_nonunique");fake.AppendColumn("id","BIGINT",true,true,"");const fs:Map<string,Orm.BindingType> = Map.New();fs.Set("id",Orm.TypeInt64());
+    const unexpected=OrmAdapter.Delete(cardinal,fake,fs,key);Assert(!unexpected.Ok&&unexpected.UnknownOutcome&&!cardinal.Connected&&unexpected.Affected==2);AssertEq(unexpected.Error,"orm_unexpected_affected_rows");
     Io.Println("MariaDB actual typed ORM CRUD rollback/schema/unknown PASS "+lane);
 }

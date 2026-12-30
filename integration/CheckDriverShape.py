@@ -11,8 +11,8 @@ repo = Path(__file__).resolve().parents[1]
 workspace = Path(os.environ.get("WANG_DRIVER_WORKSPACE", str(repo.parent)))
 compiler = os.environ.get("WANG_GATE_COMPILER", "wang")
 pins = {
-    "wang-pg": ("01ce1b73e797532e48ce15353433acaa2a960e63", "Pg.wang"),
-    "wang-mysql": ("524e6747a36e1c392fc0066e123ed58b98345938", "Mysql.wang"),
+    "wang-pg": ("96b3be1fa13fda1749f8262560411a26917636fb", "Pg.wang"),
+    "wang-mysql": ("dd07b34505df66126bf9314dad8a6205e20f7c27", "Mysql.wang"),
 }
 
 def command(args, **kwargs):
@@ -51,17 +51,17 @@ def verify(output):
 
 with tempfile.TemporaryDirectory(prefix="wang-orm-driver-shape-") as tmp:
     root=Path(tmp)
-    shutil.copyfile(repo / "src/lib.wang", root / "Orm.wang")
+    shutil.copyfile(repo / "src/Lib.wang", root / "Orm.wang")
     shutil.copyfile(repo / "integration/DriverShape.wang", root / "Main.wang")
     for name,(pin,target) in pins.items():
         checkout=workspace/name
         origin=command(["git","-C",str(checkout),"remote","get-url","origin"]).decode().strip()
         assert origin.removesuffix(".git") == f"https://github.com/neko233-com/{name}"
-        (root/target).write_bytes(command(["git","-C",str(checkout),"show",f"{pin}:src/lib.wang"]))
+        (root/target).write_bytes(command(["git","-C",str(checkout),"show",f"{pin}:src/Lib.wang"]))
     main=str(root/"Main.wang")
     command([compiler,"check","--ownership",main])
     vm=command([compiler,"run",main]); verify(vm); print("VM actual independent wire bytes PASS")
     out=root/"native"
-    command([compiler,"build",main,"--target","native","--out",str(out)])
+    command([compiler,"build-bin",main,"--no-plugins","-o",str(out)])
     native=command([str(out/"Main")]); verify(native); assert native==vm
     print("native actual independent wire bytes PASS")

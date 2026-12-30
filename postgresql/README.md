@@ -42,3 +42,5 @@ lock `ca39ea0c85481462b7e54a4cb7682ff4dac6b03ccedbe050979765d3f78b8e1a`,
 offline list3 and VM/native3/3. Git disabled after acquisition. These are
 actual installed synthetic protocol tests, separate from live local PG gate.
 Run integration/RunInstalledAdapterTest.sh with both exact root and PG pins.
+
+Canonical PascalCase current source: `Orm`, `Pg`, `Mysql`, explicit `OrmAdapter` for one selected driver child. Preserve Git origin/subdir and exact application pins; no retired alias. Current PG96b3be1 and MySQLdd07b3 exact source, strict retirement19f2689 CWANG=0 primary VM15/15 root + adapter4/4 each and independent local PG/MySQL wire shape VM/native actual. Root API88/15 regenerated, no live DB qualification. Historical receipts stay version-bound.
